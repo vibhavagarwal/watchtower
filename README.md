@@ -1,0 +1,54 @@
+# Roadmap Management Tool — Demo
+
+A clickable mock of a lightweight product roadmap tool for a PM team and their stakeholders across a multi-brand portfolio. It's meant to sit between a ticket tracker, which is too detailed for roadmap-level conversations, and a dedicated roadmapping product, which costs more than the need justifies.
+
+It's a static HTML/CSS/JS page with no backend, built so it could later be packaged as a SharePoint (SPFx) web part backed by a SharePoint list. All data is synthetic: an invented restaurant group, invented brands and people, and fake Jira keys (see [ADR 0001](docs/adr/0001-synthetic-data-only.md)).
+
+The vocabulary (initiative, work stream, PM owner, buckets, statuses) is defined in [`CONTEXT.md`](CONTEXT.md).
+
+## What it does
+
+- **Flight Plan**: initiatives on a quarterly timeline, grouped by work stream, with a today line, collapsible work streams and a configurable date range.
+- **Now / Next / Later board**: five columns (Last quarter, Now, Next, Later, Backlog), always computed from each initiative's status and end date, never set by hand.
+- **Data check**: every initiative and work stream whose data doesn't add up, such as overdue work, missing or contradictory dates, blank brands, dependency timing clashes, dependencies on cancelled or deferred work, and missing work stream leads.
+- **Work streams**: each has a PM Lead, Eng Lead and PMO Lead for reference.
+- **Search and filters** across the Flight Plan and board, carried into exports.
+- **Exports**: CSV, a Flight Plan image sized for a 16:9 slide, and a dated PDF snapshot of whichever view is on screen.
+- **Initiative detail**: description (up to 50 words), budget, dependencies, Jira reference and a shared comment thread.
+- **"Viewing as" switch** (PM / Stakeholder / Admin) to demo the three permission tiers. In a real deployment the role would come from the platform's permissions, not a switch.
+
+## Running it
+
+No build step. Serve the folder statically and open `index.html`, for example:
+
+```
+npx http-server . -p 8080
+```
+
+Opening `index.html` directly from disk also works, but a static server is closer to how it would be hosted.
+
+## Structure
+
+```
+index.html            page shell — markup only, no inline style or script
+css/styles.css        all styling
+js/data.js            constants and synthetic seed data
+js/app.js             application logic — state, rendering, filters, exports
+CONTEXT.md            glossary of the project's terms
+docs/adr/             decision records
+```
+
+`data.js` is loaded before `app.js` and declares its constants as plain top-level `var`s (no bundler, no modules) so `app.js` can reference them as globals. Seed dates are relative to the current quarter, so the demo's examples (last quarter's deliveries, overdue work, future starts) stay accurate whenever it's opened.
+
+## State
+
+All edits (initiatives, comments, work streams, sort order, timeline range, collapsed work streams, the "Viewing as" role) persist to `localStorage` under the key `roadmapDemoV6`, in the browser they're made in. "Reset demo data" in the top bar returns to the seed data.
+
+The PDF snapshot export loads html2canvas and jsPDF from cdnjs the first time it runs, so it needs a network connection.
+
+## Known gaps
+
+- Mock-only bugs left in while the design is still moving: initiatives entirely outside the timeline range show a sliver at its edge, and the New initiative form defaults to fixed dates.
+- Merging duplicate work streams (Admin-only) isn't built.
+- Jira links point at a placeholder domain (`jira.example.com`).
+- Where Budget lives (per initiative or per work stream) and what it means is still an open question; the mock keeps it per initiative.
