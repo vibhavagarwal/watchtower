@@ -9,8 +9,8 @@
 // placement, Data check), so adding one is a code change, not a setting.
 var STATUSES = ["Discovery","Not Started","In Progress","Blocked","Complete","Deferred","Cancelled"];
 var STATUS_COLOR = {
-  "Discovery": "var(--grey)", "Not Started": "var(--blue)", "In Progress": "var(--amber)",
-  "Blocked": "var(--accent)", "Complete": "var(--green)", "Deferred": "var(--violet)", "Cancelled": "var(--slate)"
+  "Discovery": "var(--status-discovery)", "Not Started": "var(--status-not-started)", "In Progress": "var(--status-in-progress)",
+  "Blocked": "var(--status-blocked)", "Complete": "var(--status-complete)", "Deferred": "var(--status-deferred)", "Cancelled": "var(--status-cancelled)"
 };
 var STATUS_COLOR_HEX = {
   "Discovery": "#9A9384", "Not Started": "#4C6FA5", "In Progress": "#B8862F",
