@@ -89,6 +89,7 @@
   function cloneComments(){ return JSON.parse(JSON.stringify(SEED_COMMENTS)); }
 
   function saveState(){
+    updateDataCheckCount();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         items: state.items, workstreams: state.workstreams, comments: state.comments,
@@ -1265,6 +1266,16 @@
     });
   }
 
+  // Number of initiatives plus work streams listed in Data check, shown beside the nav entry
+  // so drift is visible without opening it.
+  function updateDataCheckCount(){
+    var el = document.getElementById("dataCheckCount");
+    if (!el) return;
+    var n = state.items.filter(function(it){ return initiativeIssues(it).length > 0; }).length +
+            state.workstreams.filter(function(w){ return workstreamIssues(w).length > 0; }).length;
+    el.textContent = n > 0 ? String(n) : "";
+  }
+
   /* ---------------- Export ---------------- */
   // Exports follow the current filter selection: work stream checkboxes start from
   // the work stream filter (all, if none is set), and every other filter plus the
@@ -1669,6 +1680,20 @@
     b.onclick = function(){ if (b.getAttribute("data-role") !== state.role) setRole(b.getAttribute("data-role")); };
   });
 
+  // Phone layout: the filter dropdowns sit behind a Filters button that shows how many are active.
+  var filterBarEl = document.getElementById("filterBar");
+  var filtersToggle = document.getElementById("filtersToggle");
+  function updateFiltersToggle(){
+    var active = Object.keys(state.filters).filter(function(k){ return anyActive(state.filters[k]); }).length;
+    filtersToggle.textContent = active ? "Filters (" + active + ")" : "Filters";
+  }
+  filtersToggle.onclick = function(){
+    var open = filterBarEl.classList.toggle("filters-open");
+    filtersToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  filterBarEl.addEventListener("change", updateFiltersToggle);
+  document.getElementById("clearFilters").addEventListener("click", updateFiltersToggle);
+
   document.getElementById("collapseAll").onclick = function(){ setAllCollapsed(true); };
   document.getElementById("expandAll").onclick = function(){ setAllCollapsed(false); };
 
@@ -1682,6 +1707,7 @@
   };
 
   function renderAll(){
+    updateDataCheckCount();
     renderGantt();
     renderBoard();
     if (state.view === "workstreams") renderWorkstreams();
