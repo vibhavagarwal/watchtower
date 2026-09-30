@@ -9,7 +9,7 @@ One piece of planned work on the roadmap, with an owner, dates, status and a wor
 _Avoid_: Item, feature, capability, project, epic
 
 **Brand**:
-One of the six portfolio brands an initiative affects; an initiative can have several. A tag on the initiative, not a way of grouping the roadmap.
+One of the six portfolio brands an initiative affects; an initiative can have several. A tag on the initiative, not a way of grouping the roadmap. Shown as a **brand badge**: a circle in the brand's colour holding the first two letters of its name (Co, Bl, Sa, No, Gr, Fr), in its own Brand column on the Flight Plan.
 
 **All brands**:
 An explicit brand choice meaning the initiative is portfolio-wide; it matches every brand filter. Different from a blank brand, which means not yet tagged.
@@ -58,6 +58,13 @@ _Avoid_: Track, program, portfolio, team
 **Work stream leads**:
 The three reference roles on a work stream: **PM Lead** (accountable for the work stream's roadmap as a whole), **Eng Lead** and **PMO Lead**. Informational only, they carry no extra rights over the work stream's initiatives, and a lead can also be a PM owner.
 _Avoid_: Work stream owners, PMO (unqualified)
+
+**Merge (work streams)**:
+An Admin folding a duplicate work stream into another: every initiative moves to the target, the source is removed, and the target's leads are kept unchanged.
+_Avoid_: Combine, consolidate
+
+**Budget**:
+A whole-dollar figure on each initiative, not on the work stream. Any work stream total is a sum of its initiatives.
 
 ## Views
 

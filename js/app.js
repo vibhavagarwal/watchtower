@@ -388,19 +388,28 @@
   };
 
   /* ---------------- Shared bits of initiative markup ---------------- */
-  function brandDotsHtml(it){
-    if (isAllBrands(it)) return '<i class="all-brands" title="All brands"></i>';
-    return it.brands.map(function(bid){
-      var b = brandById(bid);
-      return b ? '<i style="background:' + b.hex + '" title="' + b.name + '"></i>' : '';
-    }).join("");
+  // A brand shows as a circle with the first two letters of its name. The letters carry
+  // the meaning, so the colour doesn't have to be told apart from the status colours.
+  var BRAND_BADGE_MAX = 3;
+  function brandCode(b){ return b.name.slice(0, 2); }
+  function brandBadgeHtml(b){
+    return '<i class="brand-badge" style="background:' + b.hex + '" title="' + escapeAttr(b.name) + '">' + escapeHtml(brandCode(b)) + '</i>';
+  }
+  function brandBadgesHtml(it){
+    if (isAllBrands(it)) return '<i class="brand-badge all" title="All brands"></i>';
+    if (!it.brands.length) return '<i class="brand-badge none" title="No brand yet"></i>';
+    var brands = it.brands.map(brandById).filter(Boolean);
+    var html = brands.slice(0, BRAND_BADGE_MAX).map(brandBadgeHtml).join("");
+    var rest = brands.slice(BRAND_BADGE_MAX);
+    if (rest.length) html += '<span class="brand-more" title="' + escapeAttr(rest.map(function(b){ return b.name; }).join(", ")) + '">+' + rest.length + '</span>';
+    return html;
   }
   function brandTagsHtml(it){
     if (isAllBrands(it)) return '<span class="tag all-brands-tag">All brands</span>';
     if (!it.brands.length) return '<span class="tag no-brand-tag">No brand yet</span>';
     return it.brands.map(function(bid){
       var b = brandById(bid);
-      return b ? '<span class="tag" style="background:' + b.hex + '">' + b.name + '</span>' : '';
+      return b ? '<span class="tag brand-chip">' + brandBadgeHtml(b) + escapeHtml(b.name) + '</span>' : '';
     }).join("");
   }
   function brandNames(it){
@@ -417,16 +426,28 @@
     return Math.round((d - Q_START) / 86400000);
   }
 
+  // Fixed-width columns to the left of the quarter tracks; the today line and the
+  // collapsed summary bar are positioned past both.
+  var NAME_COL_PX = 190, BRAND_COL_PX = 84, LABEL_COLS_PX = NAME_COL_PX + BRAND_COL_PX;
+
+  function outsideRange(it){
+    return dateToOffset(it.end) < 0 || dateToOffset(it.start) > TOTAL_DAYS;
+  }
+
   function renderGantt(){
     var grid = document.getElementById("ganttGrid");
     grid.innerHTML = "";
-    grid.style.gridTemplateColumns = "190px repeat(" + QUARTERS.length + ", 1fr)";
-    grid.style.minWidth = (190 + QUARTERS.length * 130) + "px";
+    grid.style.gridTemplateColumns = NAME_COL_PX + "px " + BRAND_COL_PX + "px repeat(" + QUARTERS.length + ", 1fr)";
+    grid.style.minWidth = (LABEL_COLS_PX + QUARTERS.length * 130) + "px";
 
     var corner = document.createElement("div");
     corner.className = "g-head corner";
     corner.textContent = "Initiative";
     grid.appendChild(corner);
+    var brandHead = document.createElement("div");
+    brandHead.className = "g-head corner";
+    brandHead.textContent = "Brand";
+    grid.appendChild(brandHead);
     QUARTERS.forEach(function(q){
       var h = document.createElement("div");
       h.className = "g-head";
@@ -435,7 +456,11 @@
     });
 
     // Only initiatives with both dates can be drawn; Deferred ones never have dates.
-    var items = visibleItems().filter(hasDates);
+    // Complete initiatives entirely outside the timeline range drop off the Flight Plan
+    // altogether; other out-of-range ones keep their row with an edge arrow instead of a bar.
+    var items = visibleItems().filter(hasDates).filter(function(it){
+      return !(it.status === "Complete" && outsideRange(it));
+    });
     var anyRows = false;
 
     state.workstreams.forEach(function(ws){
@@ -474,15 +499,32 @@
         name.innerHTML = (waitingOnDep ? '<span class="dep-flag" title="Waiting on a dependency that isn\'t Complete">⚠</span>' : '') +
           (isOverdue(it) ? '<span class="overdue-flag" title="Past its end date and not marked Complete">⏰</span>' : '') +
           '<span>' + escapeHtml(it.name) + '</span>' +
-          (cancelled ? '<span class="tag status-pill status-cancelled mini">Cancelled</span>' : '') +
-          '<span class="brand-dots">' + brandDotsHtml(it) + '</span>';
+          (cancelled ? '<span class="tag status-pill status-cancelled mini">Cancelled</span>' : '');
         name.onclick = function(){ openDetail(it.id); };
         grid.appendChild(name);
+
+        var brandCell = document.createElement("div");
+        brandCell.className = "g-brand";
+        brandCell.innerHTML = brandBadgesHtml(it);
+        brandCell.onclick = function(){ openDetail(it.id); };
+        grid.appendChild(brandCell);
 
         var track = document.createElement("div");
         track.className = "g-track";
         track.style.gridTemplateColumns = "repeat(" + QUARTERS.length + ", 1fr)";
         for (var i=0;i<QUARTERS.length;i++){ track.appendChild(document.createElement("div")); }
+
+        if (outsideRange(it)){
+          var before = dateToOffset(it.end) < 0;
+          var marker = document.createElement("div");
+          marker.className = "g-offrange " + (before ? "before" : "after");
+          marker.textContent = before ? "◂ End date before this range" : "Starts after this range ▸";
+          marker.title = formatDate(it.start) + " – " + formatDate(it.end) + " (outside the timeline range)";
+          marker.onclick = function(){ openDetail(it.id); };
+          track.appendChild(marker);
+          grid.appendChild(track);
+          return;
+        }
 
         var startOff = Math.max(0, dateToOffset(it.start));
         var endOff = Math.min(TOTAL_DAYS, dateToOffset(it.end));
@@ -546,7 +588,7 @@
     return parts.join(" · ");
   }
   // Thin bar spanning the work stream's earliest start to latest end, aligned to the
-  // quarter tracks the same way the today line is (offset past the 190px name column).
+  // quarter tracks the same way the today line is (offset past the name and brand columns).
   function wsSummaryBar(items){
     var span = wsSpan(items);
     var bar = document.createElement("span");
@@ -555,22 +597,22 @@
     var s = Math.max(0, dateToOffset(span.start)) / TOTAL_DAYS;
     var e = Math.min(TOTAL_DAYS, dateToOffset(span.end)) / TOTAL_DAYS;
     if (e <= 0 || s >= 1) return bar;
-    bar.style.left = "calc(190px + (100% - 190px) * " + s.toFixed(5) + ")";
-    bar.style.width = "calc((100% - 190px) * " + Math.max(0.005, e - s).toFixed(5) + ")";
+    bar.style.left = "calc(" + LABEL_COLS_PX + "px + (100% - " + LABEL_COLS_PX + "px) * " + s.toFixed(5) + ")";
+    bar.style.width = "calc((100% - " + LABEL_COLS_PX + "px) * " + Math.max(0.005, e - s).toFixed(5) + ")";
     bar.style.display = "block";
     return bar;
   }
 
   // Vertical marker at today's date across the whole timeline. Positioned over the
-  // grid (not per row) so it reads as one continuous line; offset past the 190px
-  // name column to line up with the quarter tracks.
+  // grid (not per row) so it reads as one continuous line; offset past the
+  // name and brand columns to line up with the quarter tracks.
   function renderTodayLine(grid){
     var now = new Date();
     var pct = ((now - Q_START) / 86400000) / TOTAL_DAYS;
     if (pct < 0 || pct > 1) return;
     var line = document.createElement("div");
     line.className = "g-today";
-    line.style.left = "calc(190px + (100% - 190px) * " + pct.toFixed(5) + ")";
+    line.style.left = "calc(" + LABEL_COLS_PX + "px + (100% - " + LABEL_COLS_PX + "px) * " + pct.toFixed(5) + ")";
     line.title = "Today — " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     var label = document.createElement("span");
     label.className = "g-today-label";
@@ -622,7 +664,8 @@
         card.className = "card-item" + (it.status === "Cancelled" ? " cancelled" : "");
         card.onclick = function(){ openDetail(it.id); };
         card.innerHTML =
-          '<div class="title">' + escapeHtml(it.name) + '</div>' +
+          '<div class="title-row"><div class="title">' + escapeHtml(it.name) + '</div>' +
+            '<div class="card-brands">' + brandBadgesHtml(it) + '</div></div>' +
           '<div class="meta">' +
             '<span class="tag ws-pill">' + (ws ? escapeHtml(ws.name) : "—") + '</span>' +
             statusPillHtml(it.status) +
@@ -676,7 +719,7 @@
         return '<button class="dep-chip' + cls + '" data-goto="' + d.id + '">' + escapeHtml(d.name) + ' · ' + d.status + '</button>';
       }).join("") : '<span style="font-size:12.5px;color:var(--muted)">No dependencies.</span>';
       var jiraHtml = it.jira
-        ? '<a href="https://jira.example.com/browse/' + encodeURIComponent(it.jira) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + escapeHtml(it.jira) + ' ↗</a>'
+        ? '<a href="' + JIRA_BASE_URL + encodeURIComponent(it.jira) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + escapeHtml(it.jira) + ' ↗</a>'
         : '<span style="font-size:12.5px;color:var(--muted)">Not set.</span>';
 
       panel.innerHTML =
@@ -993,8 +1036,8 @@
         priorityField("f_priority", "Medium") +
         '<div class="form-row"><label>Value driver</label><select id="f_valuedriver">' + vdOpts + '</select></div>' +
         budgetField("f_budget", null) +
-        '<div class="form-row"><label>Start date</label><input type="date" id="f_start" value="2026-09-01"></div>' +
-        '<div class="form-row"><label>End date</label><input type="date" id="f_end" value="2026-11-01"></div>' +
+        '<div class="form-row"><label>Start date</label><input type="date" id="f_start"></div>' +
+        '<div class="form-row"><label>End date</label><input type="date" id="f_end"></div>' +
         '<div class="form-row"><label>Jira reference (optional)</label><input type="text" id="f_jira" placeholder="e.g. DO-142"></div>' +
       '</div>' +
       '<div class="form-row"><label>Dependencies (optional)</label><select id="f_deps" multiple size="4">' + depOpts + '</select></div>' +
@@ -1058,8 +1101,8 @@
 
   /* ---------------- Work streams view ---------------- */
   // PMs can rename a work stream and fill in its leads; removing one is Admin-only
-  // (and only once nothing is left in it). Merging duplicates is Admin-only in the
-  // spec but not built in this mock.
+  // (and only once nothing is left in it). Merging a duplicate into another work
+  // stream is Admin-only: its initiatives move across and the target's leads are kept.
   function renderWorkstreams(){
     var wrap = document.getElementById("viewWorkstreams");
     var head = '<thead><tr><th>Work stream</th><th>PM Lead</th><th>Eng Lead</th><th>PMO Lead</th><th>Initiatives</th>' + (isAdmin() ? '<th></th>' : '') + '</tr></thead>';
@@ -1077,19 +1120,26 @@
     }
     var rows = state.workstreams.map(function(w){
       var n = countFor(w);
+      var mergeOpts = state.workstreams.filter(function(o){ return o.id !== w.id; }).map(function(o){
+        return '<option value="' + o.id + '">' + escapeHtml(o.name) + '</option>';
+      }).join("");
+      var mergeCtl = mergeOpts
+        ? '<select data-merge-target="' + w.id + '" aria-label="Merge ' + escapeAttr(w.name) + ' into"><option value="">Merge into…</option>' + mergeOpts + '</select> ' +
+          '<button class="btn btn-sm" data-merge-ws="' + w.id + '">Merge</button> '
+        : '';
       return '<tr data-id="' + w.id + '">' +
         '<td><input type="text" data-field="name" value="' + escapeAttr(w.name) + '" aria-label="Work stream name"></td>' +
         '<td><input type="text" data-field="pmLead" value="' + escapeAttr(w.pmLead) + '" placeholder="Missing"></td>' +
         '<td><input type="text" data-field="engLead" value="' + escapeAttr(w.engLead) + '" placeholder="Missing"></td>' +
         '<td><input type="text" data-field="pmo" value="' + escapeAttr(w.pmo) + '" placeholder="Missing"></td>' +
         '<td>' + n + '</td>' +
-        (isAdmin() ? '<td>' + (n ? '<span class="ws-remove-hint" title="Move or delete its initiatives first">In use</span>' : '<button class="btn btn-sm btn-danger" data-remove-ws="' + w.id + '">Remove</button>') + '</td>' : '') +
+        (isAdmin() ? '<td>' + mergeCtl + (n ? '<span class="ws-remove-hint" title="Move or delete its initiatives first, or merge it into another work stream">In use</span>' : '<button class="btn btn-sm btn-danger" data-remove-ws="' + w.id + '">Remove</button>') + '</td>' : '') +
       '</tr>';
     }).join("");
 
     wrap.innerHTML =
       '<p class="view-note">PM Lead, Eng Lead and PMO Lead are reference fields: they don\'t drive permissions or approvals, and can be filled in after a work stream is created. A missing lead shows up in Data check. Any PM can rename a work stream here' +
-        (isAdmin() ? '; as an Admin you can also remove an empty one. Merging duplicates is Admin-only too, but isn\'t in this mock.' : '.') + '</p>' +
+        (isAdmin() ? '; as an Admin you can also remove an empty one, or merge a duplicate into another work stream (its initiatives move across and the target\'s leads are kept).' : '.') + '</p>' +
       '<div class="gantt-wrap" style="overflow-x:auto"><table class="ws-table">' + head + '<tbody>' + rows + '</tbody></table></div>';
 
     Array.prototype.forEach.call(wrap.querySelectorAll("input[data-field]"), function(inp){
@@ -1105,6 +1155,26 @@
         renderGantt();
         renderBoard();
         showToast(key === "name" ? "Work stream renamed" : "Work stream updated");
+      };
+    });
+    Array.prototype.forEach.call(wrap.querySelectorAll("[data-merge-ws]"), function(btn){
+      btn.onclick = function(){
+        var src = wsById(btn.getAttribute("data-merge-ws"));
+        var sel = wrap.querySelector('[data-merge-target="' + btn.getAttribute("data-merge-ws") + '"]');
+        var target = sel && wsById(sel.value);
+        if (!src) return;
+        if (!target) { showToast("Choose the work stream to merge into"); return; }
+        var moving = state.items.filter(function(it){ return it.ws === src.id; });
+        if (!confirm("Merge “" + src.name + "” into “" + target.name + "”? " + moving.length + " initiative" + (moving.length === 1 ? "" : "s") +
+          " will move across, “" + src.name + "” will be removed, and “" + target.name + "” keeps its leads.")) return;
+        moving.forEach(function(it){ it.ws = target.id; });
+        state.workstreams = state.workstreams.filter(function(w){ return w.id !== src.id; });
+        delete state.filters.ws[src.id];
+        delete state.collapsed[src.id];
+        saveState();
+        renderFiltersUI();
+        renderAll();
+        showToast("Merged into " + target.name);
       };
     });
     Array.prototype.forEach.call(wrap.querySelectorAll("[data-remove-ws]"), function(btn){
@@ -1272,11 +1342,56 @@
     showToast("CSV downloaded");
   }
 
+  // Trims text with an ellipsis until it fits the given pixel width in the current font.
+  function fitText(ctx, text, maxW){
+    if (ctx.measureText(text).width <= maxW) return text;
+    while (text.length > 1 && ctx.measureText(text + "…").width > maxW) text = text.slice(0, -1);
+    return text + "…";
+  }
+  // Canvas version of brandBadgesHtml: same circles, letters and "+N" overflow.
+  function drawBrandBadges(ctx, it, x, cy, d){
+    var r = d / 2, gap = 4, cx = x + r;
+    function circle(fill){ ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+    if (isAllBrands(it)){
+      BRANDS.forEach(function(b, i){
+        var a0 = -Math.PI / 2 + i * 2 * Math.PI / BRANDS.length;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a0 + 2 * Math.PI / BRANDS.length);
+        ctx.closePath(); ctx.fillStyle = b.hex; ctx.fill();
+      });
+      return;
+    }
+    if (!it.brands.length){
+      ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      ctx.strokeStyle = "#6B6559"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+      return;
+    }
+    var brands = it.brands.map(brandById).filter(Boolean);
+    brands.slice(0, BRAND_BADGE_MAX).forEach(function(b){
+      circle(b.hex);
+      ctx.fillStyle = "#FFFFFF"; ctx.font = "bold " + Math.round(d * 0.42) + "px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(brandCode(b), cx, cy + 1);
+      ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+      cx += d + gap;
+    });
+    if (brands.length > BRAND_BADGE_MAX){
+      ctx.fillStyle = "#6B6559"; ctx.font = "bold " + Math.round(d * 0.5) + "px sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+" + (brands.length - BRAND_BADGE_MAX), cx - r, cy + 1);
+      ctx.textBaseline = "alphabetic";
+    }
+  }
+
   // A 1920×1080 image (16:9) so it drops straight onto a slide. Rows shrink to fit
   // the height rather than running off the bottom.
   function exportGanttImage(wsIds){
     var rows = state.workstreams.filter(function(w){ return wsIds.indexOf(w.id) !== -1; });
-    var inScope = exportItems(wsIds).filter(hasDates);
+    // Same rule as the on-screen Flight Plan: Complete initiatives entirely outside the
+    // timeline range are left out; other out-of-range ones get an edge arrow, not a bar.
+    var inScope = exportItems(wsIds).filter(hasDates).filter(function(it){
+      return !(it.status === "Complete" && outsideRange(it));
+    });
     var itemsByWs = {};
     var rowCount = 0;
     rows.forEach(function(w){
@@ -1285,7 +1400,7 @@
       rowCount += Math.max(1, its.length) + 1;
     });
 
-    var W = 1920, H = 1080, pad = 48, headH = 150, leftColW = 420;
+    var W = 1920, H = 1080, pad = 48, headH = 150, leftColW = 550, brandX = 428;
     var chartTop = headH, chartBottom = H - pad;
     var rowH = Math.min(40, Math.max(14, (chartBottom - chartTop - 10) / Math.max(1, rowCount)));
     var font = Math.max(10, Math.min(20, rowH * 0.5));
@@ -1307,6 +1422,8 @@
     ctx.fillText(subtitle.length > 150 ? subtitle.slice(0, 149) + "…" : subtitle, pad, pad + 66);
 
     var chartLeft = leftColW, chartWidth = W - chartLeft - pad;
+    ctx.fillStyle = "#6B6559"; ctx.font = "bold 18px sans-serif";
+    ctx.fillText("Brand", brandX, chartTop-14);
     for (var q=0; q<QUARTERS.length; q++){
       var qx = chartLeft + (chartWidth/QUARTERS.length)*q;
       ctx.strokeStyle = "#DEDACD"; ctx.lineWidth = 1;
@@ -1335,8 +1452,19 @@
       }
       its.forEach(function(it){
         ctx.fillStyle = "#14181F"; ctx.font = font + "px sans-serif";
-        var label = it.name.length > 38 ? it.name.slice(0,37) + "…" : it.name;
-        ctx.fillText(label, pad + 16, y + rowH * 0.7);
+        ctx.fillText(fitText(ctx, it.name, brandX - (pad + 16) - 12), pad + 16, y + rowH * 0.7);
+        drawBrandBadges(ctx, it, brandX, y + rowH / 2, Math.min(26, rowH * 0.7));
+
+        if (outsideRange(it)){
+          var before = dateToOffset(it.end) < 0;
+          ctx.fillStyle = "#6B6559"; ctx.font = Math.round(font * 0.9) + "px sans-serif";
+          ctx.textAlign = before ? "start" : "end";
+          ctx.fillText(before ? "◂ End date before this range" : "Starts after this range ▸",
+            before ? chartLeft + 8 : chartLeft + chartWidth - 8, y + rowH * 0.7);
+          ctx.textAlign = "start";
+          y += rowH;
+          return;
+        }
 
         var s = Math.max(0, dateToOffset(it.start));
         var en = Math.min(TOTAL_DAYS, dateToOffset(it.end));

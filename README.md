@@ -8,10 +8,10 @@ The vocabulary (initiative, work stream, PM owner, buckets, statuses) is defined
 
 ## What it does
 
-- **Flight Plan**: initiatives on a quarterly timeline, grouped by work stream, with a today line, collapsible work streams and a configurable date range.
+- **Flight Plan**: initiatives on a quarterly timeline, grouped by work stream, with a today line, collapsible work streams and a configurable date range. Initiatives outside the range keep a row with an edge arrow; Complete ones drop off.
 - **Now / Next / Later board**: five columns (Last quarter, Now, Next, Later, Backlog), always computed from each initiative's status and end date, never set by hand.
 - **Data check**: every initiative and work stream whose data doesn't add up, such as overdue work, missing or contradictory dates, blank brands, dependency timing clashes, dependencies on cancelled or deferred work, and missing work stream leads.
-- **Work streams**: each has a PM Lead, Eng Lead and PMO Lead for reference.
+- **Work streams**: each has a PM Lead, Eng Lead and PMO Lead for reference. Admins can merge a duplicate into another work stream.
 - **Search and filters** across the Flight Plan and board, carried into exports.
 - **Exports**: CSV, a Flight Plan image sized for a 16:9 slide, and a dated PDF snapshot of whichever view is on screen.
 - **Initiative detail**: description (up to 50 words), budget, dependencies, Jira reference and a shared comment thread.
@@ -48,7 +48,5 @@ The PDF snapshot export loads html2canvas and jsPDF from cdnjs the first time it
 
 ## Known gaps
 
-- Mock-only bugs left in while the design is still moving: initiatives entirely outside the timeline range show a sliver at its edge, and the New initiative form defaults to fixed dates.
-- Merging duplicate work streams (Admin-only) isn't built.
-- Jira links point at a placeholder domain (`jira.example.com`).
-- Where Budget lives (per initiative or per work stream) and what it means is still an open question; the mock keeps it per initiative.
+- Jira links use a placeholder domain, set in one place (`JIRA_BASE_URL` in `js/data.js`).
+- Budget is decided to live on each initiative; what the figure means (approved, forecast, spent) is still open.

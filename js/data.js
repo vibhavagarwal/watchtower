@@ -48,6 +48,10 @@ var SORT_OPTIONS = [
 var STATUS_SORT_RANK = {"Discovery":0,"Not Started":1,"In Progress":2,"Blocked":3,"Complete":4,"Deferred":5,"Cancelled":6};
 var PRIORITY_SORT_RANK = {"High":0,"Medium":1,"Low":2};
 
+// Jira reference links are this base plus the key. A placeholder domain in the mock;
+// a real deployment changes this one line.
+var JIRA_BASE_URL = "https://jira.example.com/browse/";
+
 var VALUE_DRIVERS = ["Top Line Growth","Profitability","KTLO"];
 
 // Item description is a short summary, not a spec — capped by word count.
@@ -118,6 +122,9 @@ var SEED = [
   {id:"o4", name:"Equipment maintenance tickets", ws:"ws_ops", brands:["GS"], status:"In Progress", priority:"Low", owner:"Marcus Hill",
    start:qd(1,0,12), end:qd(2,2,1), deps:[], valueDriver:"KTLO", jira:"OP-341", budget:60000,
    description:"Let crew log broken equipment from the back-office tablet and track repairs through to closure."}, // In Progress, start date in the future
+  {id:"o5", name:"Back-office tablet refresh", ws:"ws_ops", brands:["NP","GS"], status:"In Progress", priority:"Low", owner:"Marcus Hill",
+   start:qd(-4,1,10), end:qd(-3,1,15), deps:[], valueDriver:"KTLO", jira:"OP-298", budget:35000,
+   description:"Swap aging back-office tablets for a single supported model across pizza and deli stores."}, // overdue by more than a quarter: ended before the default Flight Plan range, so it shows a left-edge arrow instead of a bar
 
   /* Menu & Pricing Data */
   {id:"m1", name:"Allergen data standardization", ws:"ws_menu", brands:["ALL"], status:"Complete", priority:"High", owner:"Jordan Lee",
@@ -145,7 +152,10 @@ var SEED = [
    description:"Stream POS transactions to the data platform within minutes instead of the overnight batch."},
   {id:"a4", name:"Forecasting model refresh", ws:"ws_data", brands:["ALL"], status:"Complete", priority:"Medium", owner:"Alex Rivera",
    start:qd(0,1,1), end:qd(1,0,20), deps:[], valueDriver:"Profitability", jira:"DP-409", budget:85000,
-   description:"Retrain the demand forecast with this year's promotions and weather data."} // marked Complete but end date is in the future
+   description:"Retrain the demand forecast with this year's promotions and weather data."}, // marked Complete but end date is in the future
+  {id:"a5", name:"Guest data retention review", ws:"ws_data", brands:["ALL"], status:"Not Started", priority:"Low", owner:"Dana Ortiz",
+   start:qd(3,0,10), end:qd(3,2,20), deps:[], valueDriver:"KTLO", jira:"DP-455", budget:null,
+   description:"Review how long guest order and loyalty data is kept and set one retention schedule for every brand."} // starts after the default Flight Plan range, so it shows a right-edge arrow instead of a bar
 ];
 
 var SEED_COMMENTS = {
