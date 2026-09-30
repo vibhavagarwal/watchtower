@@ -427,9 +427,10 @@
     return Math.round((d - Q_START) / 86400000);
   }
 
-  // Fixed-width columns to the left of the quarter tracks; the today line and the
+  // Fixed-width columns to the left of the quarter tracks (--name-w and --brand-w in the CSS,
+  // narrower on phones); the today line and the
   // collapsed summary bar are positioned past both.
-  var NAME_COL_PX = 190, BRAND_COL_PX = 84, LABEL_COLS_PX = NAME_COL_PX + BRAND_COL_PX;
+  var LABEL_COLS = "(var(--name-w) + var(--brand-w))";
 
   function outsideRange(it){
     return dateToOffset(it.end) < 0 || dateToOffset(it.start) > TOTAL_DAYS;
@@ -438,8 +439,8 @@
   function renderGantt(){
     var grid = document.getElementById("ganttGrid");
     grid.innerHTML = "";
-    grid.style.gridTemplateColumns = NAME_COL_PX + "px " + BRAND_COL_PX + "px repeat(" + QUARTERS.length + ", 1fr)";
-    grid.style.minWidth = (LABEL_COLS_PX + QUARTERS.length * 130) + "px";
+    grid.style.gridTemplateColumns = "var(--name-w) var(--brand-w) repeat(" + QUARTERS.length + ", 1fr)";
+    grid.style.minWidth = "calc(" + LABEL_COLS + " + " + (QUARTERS.length * 130) + "px)";
 
     var corner = document.createElement("div");
     corner.className = "g-head corner";
@@ -449,10 +450,22 @@
     brandHead.className = "g-head corner";
     brandHead.textContent = "Brand";
     grid.appendChild(brandHead);
-    QUARTERS.forEach(function(q){
+    QUARTERS.forEach(function(q, qi){
       var h = document.createElement("div");
       h.className = "g-head";
       h.textContent = q;
+      // Month ruler: the labels come from CSS (data-m), so the header text stays the quarter name.
+      var qStart = addMonths(Q_START, 3 * qi);
+      var qDays = (addMonths(Q_START, 3 * qi + 3) - qStart) / 86400000;
+      for (var mi = 0; mi < 3; mi++){
+        var mStart = addMonths(qStart, mi);
+        var tick = document.createElement("span");
+        tick.className = "g-month";
+        tick.setAttribute("aria-hidden", "true");
+        tick.setAttribute("data-m", mStart.toLocaleDateString("en-US", { month: "short" }));
+        tick.style.left = (((mStart - qStart) / 86400000) / qDays * 100).toFixed(3) + "%";
+        h.appendChild(tick);
+      }
       grid.appendChild(h);
     });
 
@@ -479,7 +492,7 @@
       label.title = collapsed ? "Expand " + ws.name : "Collapse " + ws.name;
       label.innerHTML = '<span class="caret">' + (collapsed ? "▸" : "▾") + '</span>' + escapeHtml(ws.name) +
         (leads ? '<span class="leads">' + leads + '</span>' : '<span class="leads">Leads not yet assigned</span>') +
-        (collapsed ? '<span class="ws-summary">' + wsSummaryText(wsItems) + '</span>' : '');
+        (collapsed ? '<span class="ws-summary">' + wsSummaryText(wsItems).replace(/(\d+ (?:blocked|overdue))/g, "<b>$1</b>") + '</span>' : '');
       label.onclick = function(){ toggleWorkstream(ws.id); };
       label.onkeydown = function(e){
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWorkstream(ws.id); }
@@ -497,9 +510,10 @@
 
         var name = document.createElement("div");
         name.className = "g-name" + (cancelled ? " cancelled" : "");
-        name.innerHTML = (waitingOnDep ? '<span class="dep-flag" title="Waiting on a dependency that isn\'t Complete">⚠</span>' : '') +
-          (isOverdue(it) ? '<span class="overdue-flag" title="Past its end date and not marked Complete">⏰</span>' : '') +
-          '<span>' + escapeHtml(it.name) + '</span>' +
+        name.title = it.name;
+        name.innerHTML = '<span class="g-flags">' + (waitingOnDep ? '<span class="dep-flag" title="Waiting on a dependency that isn\'t Complete">⚠</span>' : '') +
+          (isOverdue(it) ? '<span class="overdue-flag" title="Past its end date and not marked Complete">⏰</span>' : '') + '</span>' +
+          '<span class="g-title">' + escapeHtml(it.name) + '</span>' +
           (cancelled ? '<span class="tag status-pill status-cancelled mini">Cancelled</span>' : '');
         name.onclick = function(){ openDetail(it.id); };
         grid.appendChild(name);
@@ -598,8 +612,8 @@
     var s = Math.max(0, dateToOffset(span.start)) / TOTAL_DAYS;
     var e = Math.min(TOTAL_DAYS, dateToOffset(span.end)) / TOTAL_DAYS;
     if (e <= 0 || s >= 1) return bar;
-    bar.style.left = "calc(" + LABEL_COLS_PX + "px + (100% - " + LABEL_COLS_PX + "px) * " + s.toFixed(5) + ")";
-    bar.style.width = "calc((100% - " + LABEL_COLS_PX + "px) * " + Math.max(0.005, e - s).toFixed(5) + ")";
+    bar.style.left = "calc(" + LABEL_COLS + " + (100% - " + LABEL_COLS + ") * " + s.toFixed(5) + ")";
+    bar.style.width = "calc((100% - " + LABEL_COLS + ") * " + Math.max(0.005, e - s).toFixed(5) + ")";
     bar.style.display = "block";
     return bar;
   }
@@ -613,7 +627,7 @@
     if (pct < 0 || pct > 1) return;
     var line = document.createElement("div");
     line.className = "g-today";
-    line.style.left = "calc(" + LABEL_COLS_PX + "px + (100% - " + LABEL_COLS_PX + "px) * " + pct.toFixed(5) + ")";
+    line.style.left = "calc(" + LABEL_COLS + " + (100% - " + LABEL_COLS + ") * " + pct.toFixed(5) + ")";
     line.title = "Today — " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     var label = document.createElement("span");
     label.className = "g-today-label";
