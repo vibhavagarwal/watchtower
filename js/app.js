@@ -637,6 +637,43 @@
   }
 
   /* ---------------- Board ---------------- */
+  // "Alex Rivera" -> "Alex R."
+  function shortName(n){
+    var p = (n || "").trim().split(/\s+/);
+    return p.length > 1 ? p[0] + " " + p[p.length - 1].charAt(0) + "." : (n || "");
+  }
+  // "Dec 18", or "Mar 1, 2027" when the year isn't the current one.
+  function dueDateText(s){
+    var a = s.split("-");
+    var d = new Date(parseInt(a[0], 10), parseInt(a[1], 10) - 1, parseInt(a[2], 10));
+    var opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    return d.toLocaleDateString("en-US", opts);
+  }
+  // The card's status line says the status in words, so the colour edge isn't the only signal.
+  function cardStatusLine(it){
+    if (!it.end) return it.status + ", no dates";
+    if (it.status === "Complete") {
+      return new Date(it.end) <= new Date() ? "Completed " + dueDateText(it.end) : "Complete, due by " + dueDateText(it.end);
+    }
+    if (it.status === "Cancelled") return "Cancelled";
+    if (isOverdue(it)) return it.status + ', <b class="od">overdue</b>';
+    return it.status + ", due by " + dueDateText(it.end);
+  }
+  function priorityHtml(p){
+    return '<span class="prio p-' + (p || "").toLowerCase() + '"><span class="bars"><i></i><i></i><i></i></span>' + escapeHtml(p || "") + '</span>';
+  }
+  function boardCardHtml(it){
+    var ws = wsById(it.ws);
+    return '<div class="card-item bcard st-' + it.status.toLowerCase().replace(/\s+/g, "-") + (it.status === "Cancelled" ? " cancelled" : "") +
+        '" data-ws="' + escapeAttr(it.ws) + '" data-ws-name="' + escapeAttr(ws ? ws.name : "") + '" data-status="' + escapeAttr(it.status) + '">' +
+      '<div class="title-row"><div class="title">' + escapeHtml(it.name) + '</div>' +
+        '<div class="card-brands">' + brandBadgesHtml(it) + '</div></div>' +
+      '<div class="b-status">' + cardStatusLine(it) + '</div>' +
+      '<div class="b-meta">' + priorityHtml(it.priority) + '<span class="owner">' + escapeHtml(shortName(it.owner)) + '</span></div>' +
+    '</div>';
+  }
+
   function renderBoard(){
     var wrap = document.getElementById("boardGrid");
     wrap.innerHTML = "";
@@ -650,20 +687,35 @@
     ];
     var items = visibleItems();
 
+    // With exactly one work stream picked in the filter, its name and leads sit in a slim line
+    // above the board and the work stream headings inside the columns are dropped.
+    var pickedWs = Object.keys(state.filters.ws).filter(function(k){ return state.filters.ws[k]; });
+    var single = pickedWs.length === 1 ? wsById(pickedWs[0]) : null;
+    var line = document.getElementById("boardWsLine");
+    if (single) {
+      var leads = [single.pmLead, single.engLead, single.pmo].filter(Boolean).map(escapeHtml).join(" · ");
+      var n = items.filter(function(it){ return computeBucket(it) !== null; }).length;
+      line.innerHTML = '<b>' + escapeHtml(single.name) + '</b>' + (leads ? '<span class="leads">' + leads + '</span>' : '') +
+        '<span class="subtle">' + n + ' initiative' + (n === 1 ? '' : 's') + '</span>';
+      line.style.display = "";
+    } else {
+      line.innerHTML = "";
+      line.style.display = "none";
+    }
+
     buckets.forEach(function(b){
       var col = document.createElement("div");
-      col.className = "col";
+      col.className = "col" + (b.key === "Now" ? " col-now" : "");
       var bucketItems = sortItems(items.filter(function(it){ return computeBucket(it) === b.key; }), state.sort);
+      var overdueN = bucketItems.filter(isOverdue).length;
 
       var head = document.createElement("div");
       head.className = "col-head";
-      head.innerHTML = "<h3>" + b.key + "</h3><span class='count'>" + bucketItems.length + "</span>";
+      head.innerHTML = "<h3>" + b.key + "</h3>" +
+        '<span class="info" tabindex="0" role="img" title="' + escapeAttr(b.desc) + '" aria-label="' + escapeAttr(b.desc) + '">i</span>' +
+        (overdueN ? '<span class="od-n">' + overdueN + ' overdue</span>' : '') +
+        "<span class='count'>" + bucketItems.length + "</span>";
       col.appendChild(head);
-
-      var sub = document.createElement("div");
-      sub.className = "col-sub";
-      sub.textContent = b.desc;
-      col.appendChild(sub);
 
       var body = document.createElement("div");
       body.className = "col-body";
@@ -673,22 +725,28 @@
         e.textContent = "Nothing here right now.";
         body.appendChild(e);
       }
-      bucketItems.forEach(function(it){
-        var ws = wsById(it.ws);
-        var card = document.createElement("div");
-        card.className = "card-item" + (it.status === "Cancelled" ? " cancelled" : "");
-        card.onclick = function(){ openDetail(it.id); };
-        card.innerHTML =
-          '<div class="title-row"><div class="title">' + escapeHtml(it.name) + '</div>' +
-            '<div class="card-brands">' + brandBadgesHtml(it) + '</div></div>' +
-          '<div class="meta">' +
-            '<span class="tag ws-pill">' + (ws ? escapeHtml(ws.name) : "—") + '</span>' +
-            statusPillHtml(it.status) +
-            (isOverdue(it) ? '<span class="tag overdue-pill">Overdue</span>' : '') +
-            '<span class="owner">' + it.owner + '</span>' +
-          '</div>';
-        body.appendChild(card);
-      });
+      function addCards(parent, list){
+        var cards = document.createElement("div");
+        cards.className = "cards";
+        cards.innerHTML = list.map(boardCardHtml).join("");
+        Array.prototype.forEach.call(cards.querySelectorAll(".card-item"), function(card, idx){
+          card.onclick = function(){ openDetail(list[idx].id); };
+        });
+        parent.appendChild(cards);
+      }
+      if (single) {
+        if (bucketItems.length) addCards(body, bucketItems);
+      } else {
+        state.workstreams.forEach(function(w){
+          var list = bucketItems.filter(function(it){ return it.ws === w.id; });
+          if (!list.length) return;
+          var grp = document.createElement("div");
+          grp.className = "ws-grp";
+          grp.innerHTML = '<div class="ws-head"><span>' + escapeHtml(w.name) + '</span><span class="wn">' + list.length + '</span></div>';
+          addCards(grp, list);
+          body.appendChild(grp);
+        });
+      }
       col.appendChild(body);
       wrap.appendChild(col);
     });
@@ -1235,7 +1293,7 @@
       return { ws: w, issues: workstreamIssues(w) };
     }).filter(function(row){ return row.issues.length > 0; });
 
-    var intro = '<p class="view-note" style="max-width:640px">' +
+    var intro = '<p class="view-note">' +
       'Everyone can see this; it\'s read-only for stakeholders. Entries are derived straight from the data and can\'t be dismissed: the only way to clear one is to fix the initiative or work stream. This isn\'t about policing — a date moving because of a blocker is normal — it\'s here so drift is visible rather than silent. Cancelled initiatives never appear.' +
       '</p>';
 
@@ -1250,9 +1308,9 @@
     var rows = flagged.map(function(row){
       var it = row.item;
       var ws = wsById(it.ws);
-      return '<div class="card-item" data-goto="' + it.id + '" style="margin-bottom:8px">' +
+      return '<div class="card-item dc-card" data-goto="' + it.id + '">' +
         '<div class="title">' + escapeHtml(it.name) + '</div>' +
-        '<div class="meta" style="margin-bottom:6px">' +
+        '<div class="meta">' +
           '<span class="tag ws-pill">' + (ws ? escapeHtml(ws.name) : "—") + '</span>' +
           statusPillHtml(it.status) +
           '<span class="owner">' + it.owner + '</span>' +
@@ -1261,14 +1319,14 @@
       '</div>';
     }).join("");
     var wsRows = wsFlagged.map(function(row){
-      return '<div class="card-item" data-goto-ws="1" style="margin-bottom:8px">' +
+      return '<div class="card-item dc-card" data-goto-ws="1">' +
         '<div class="title">' + escapeHtml(row.ws.name) + '</div>' +
         issuesHtml(row.issues) +
       '</div>';
     }).join("");
 
     wrap.innerHTML = intro +
-      '<div style="max-width:640px">' +
+      '<div class="dc-wrap">' +
         (flagged.length ? '<div class="section-h">Initiatives (' + flagged.length + ')</div>' + rows : '') +
         (wsFlagged.length ? '<div class="section-h">Work streams (' + wsFlagged.length + ')</div>' + wsRows : '') +
       '</div>';
