@@ -1444,7 +1444,7 @@
       lines.push([ws ? ws.name : "", it.name, it.description || "", brandNames(it), it.status, it.start, it.end, it.owner, it.priority, it.valueDriver || "", it.budget != null ? it.budget : "", it.jira || "", depNames].map(csvCell).join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    downloadBlob(blob, "roadmap-export-" + localIsoDate(new Date()) + ".csv");
+    downloadBlob(blob, "watch-tower-export-" + localIsoDate(new Date()) + ".csv");
     showToast("CSV downloaded");
   }
 
@@ -1585,7 +1585,7 @@
 
     canvas.toBlob(function(blob){
       if (!blob) { showToast("Couldn't generate the image"); return; }
-      downloadBlob(blob, "roadmap-flight-plan-" + localIsoDate(now) + ".png");
+      downloadBlob(blob, "watch-tower-flight-plan-" + localIsoDate(now) + ".png");
       showToast("Flight Plan image downloaded");
     });
   }
@@ -1705,7 +1705,7 @@
         first = false;
       }
 
-      pdf.save("roadmap-" + VIEW_META[view].title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + localIsoDate(now) + ".pdf");
+      pdf.save("watch-tower-" + VIEW_META[view].title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + localIsoDate(now) + ".pdf");
       showToast("PDF snapshot downloaded");
     }).catch(function(err){
       console.error(err);
