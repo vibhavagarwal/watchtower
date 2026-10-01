@@ -38,6 +38,17 @@ var THEMES = [
   { id: "brick", label: "Brick set", todayWord: "You are here ·" }
 ];
 
+// Profile icons: a fixed set of small drawn animals a person can pick to mark themselves. They are
+// drawn with currentColor so a theme can colour them. Shown beside a PM owner's name.
+var ANIMALS = [
+  { id: "fox", label: "Fox", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l5 3.5h6L20 4l-.8 8.2C18.8 16.5 15.6 20 12 20s-6.8-3.5-7.2-7.8z"/><circle cx="9" cy="12.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r=".9" fill="currentColor" stroke="none"/><path d="M10.8 16h2.4l-1.2 1.4z" fill="currentColor"/></svg>' },
+  { id: "owl", label: "Owl", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5l3 2.5h8l3-2.5v9.5c0 3.5-3 6-7 6s-7-2.5-7-6z"/><circle cx="9" cy="11" r="2.2"/><circle cx="15" cy="11" r="2.2"/><circle cx="9" cy="11" r=".7" fill="currentColor" stroke="none"/><circle cx="15" cy="11" r=".7" fill="currentColor" stroke="none"/><path d="M12 13.2l-1 1.8h2z" fill="currentColor"/></svg>' },
+  { id: "bear", label: "Bear", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><circle cx="6.2" cy="6.8" r="2.2"/><circle cx="17.8" cy="6.8" r="2.2"/><circle cx="9.3" cy="11.8" r=".9" fill="currentColor" stroke="none"/><circle cx="14.7" cy="11.8" r=".9" fill="currentColor" stroke="none"/><ellipse cx="12" cy="15.4" rx="2" ry="1.5"/></svg>' },
+  { id: "rabbit", label: "Rabbit", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 10C6.5 9 6.5 3 8.3 3s2.4 4.5 2.1 7"/><path d="M15.5 10c2-1 2-7 .2-7s-2.4 4.5-2.1 7"/><circle cx="12" cy="15" r="5.5"/><circle cx="10" cy="14.5" r=".9" fill="currentColor" stroke="none"/><circle cx="14" cy="14.5" r=".9" fill="currentColor" stroke="none"/><path d="M11 17.2l1 .8 1-.8"/></svg>' },
+  { id: "penguin", label: "Penguin", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12.5" rx="6.5" ry="8.5"/><path d="M12 9c-2.5 0-4 2.2-4 5.2 0 2.7 1.8 4.6 4 4.6s4-1.9 4-4.6C16 11.2 14.5 9 12 9z"/><circle cx="10" cy="7.2" r=".8" fill="currentColor" stroke="none"/><circle cx="14" cy="7.2" r=".8" fill="currentColor" stroke="none"/><path d="M11 10.2h2l-1 1.2z" fill="currentColor"/></svg>' },
+  { id: "frog", label: "Frog", svg: '<svg class="animal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="2.6"/><circle cx="16" cy="7" r="2.6"/><path d="M5.4 8.5C3.5 11 4 16 8 18.5c2.4 1.4 5.6 1.4 8 0 4-2.5 4.5-7.5 2.6-10"/><circle cx="8" cy="7" r=".9" fill="currentColor" stroke="none"/><circle cx="16" cy="7" r=".9" fill="currentColor" stroke="none"/><path d="M8.5 14c2 1.6 5 1.6 7 0"/></svg>' }
+];
+
 // Timeline range is user-configurable: how many quarters of trailing history to
 // show, plus how many quarters forward from the current one (current quarter
 // counts as the first forward quarter). See rebuildTimelineRange() in app.js.

@@ -132,6 +132,8 @@
   // Search matches across initiative name, PM owner, work stream name and the
   // work stream's three leads. Not persisted — it's a transient lookup, not a view setting.
   var searchQuery = "";
+  // "Only mine" narrows to initiatives where the profile's person is the PM owner. Not saved, like search.
+  var onlyMine = false;
   function matchesSearch(it){
     var q = searchQuery.trim().toLowerCase();
     if (!q) return true;
@@ -161,7 +163,8 @@
              passesBrandFilter(it) &&
              passesFilter(state.filters.owner, it.owner) &&
              passesFilter(state.filters.status, it.status) &&
-             passesFilter(state.filters.valueDriver, it.valueDriver);
+             passesFilter(state.filters.valueDriver, it.valueDriver) &&
+             (!onlyMine || it.owner === profile.me);
     });
   }
 
@@ -311,6 +314,7 @@
       if (!on.length) return;
       parts.push(FILTER_LABELS[key] + ": " + on.map(nameFor[key] || function(v){ return v; }).join(", "));
     });
+    if (onlyMine) parts.push("Only mine: " + profile.me);
     if (searchQuery.trim()) parts.push("Search: “" + searchQuery.trim() + "”");
     return parts;
   }
@@ -382,6 +386,8 @@
   document.getElementById("clearFilters").onclick = function(){
     state.filters = { ws: {}, brand: {}, owner: {}, status: {}, valueDriver: {} };
     searchQuery = "";
+    onlyMine = false;
+    document.getElementById("onlyMine").checked = false;
     document.getElementById("searchInput").value = "";
     renderFiltersUI();
     renderGantt();
@@ -514,7 +520,8 @@
         name.innerHTML = '<span class="g-flags">' + (waitingOnDep ? '<span class="dep-flag" title="Waiting on a dependency that isn\'t Complete">⚠</span>' : '') +
           (isOverdue(it) ? '<span class="overdue-flag" title="Past its end date and not marked Complete">⏰</span>' : '') + '</span>' +
           '<span class="g-title">' + escapeHtml(it.name) + '</span>' +
-          (cancelled ? '<span class="tag status-pill status-cancelled mini">Cancelled</span>' : '');
+          (cancelled ? '<span class="tag status-pill status-cancelled mini">Cancelled</span>' : '') +
+          ownerIconHtml(it.owner, "g-mine");
         name.onclick = function(){ openDetail(it.id); };
         grid.appendChild(name);
 
@@ -673,7 +680,7 @@
       '<div class="title-row"><div class="title">' + escapeHtml(it.name) + '</div>' +
         '<div class="card-brands">' + brandBadgesHtml(it) + '</div></div>' +
       '<div class="b-status">' + cardStatusLine(it) + '</div>' +
-      '<div class="b-meta">' + priorityHtml(it.priority) + '<span class="owner">' + escapeHtml(shortName(it.owner)) + '</span></div>' +
+      '<div class="b-meta">' + priorityHtml(it.priority) + '<span class="owner">' + ownerIconHtml(it.owner) + escapeHtml(shortName(it.owner)) + '</span></div>' +
     '</div>';
   }
 
@@ -815,7 +822,7 @@
           ? '<p class="item-desc">' + escapeHtml(it.description) + '</p>'
           : '<p class="item-desc empty">No description yet.</p>') +
         '<div class="field-grid">' +
-          field("PM owner", it.owner) +
+          field("PM owner", it.owner, ownerIconHtml(it.owner)) +
           field("Priority (within work stream)", it.priority) +
           field("Start", formatDate(it.start)) +
           field("End", formatDate(it.end)) +
@@ -959,8 +966,8 @@
     return "You're viewing as a stakeholder: read-only, but you can comment. Only PMs can edit.";
   }
 
-  function field(label, val){
-    return '<div><div class="field-label">' + label + '</div><div class="field-val">' + escapeHtml(val) + '</div></div>';
+  function field(label, val, extraHtml){
+    return '<div><div class="field-label">' + label + '</div><div class="field-val">' + (extraHtml || "") + escapeHtml(val) + '</div></div>';
   }
 
   /* ---------------- Form fields shared by New initiative and Edit ---------------- */
@@ -1316,7 +1323,7 @@
         '<div class="meta">' +
           '<span class="tag ws-pill">' + (ws ? escapeHtml(ws.name) : "—") + '</span>' +
           statusPillHtml(it.status) +
-          '<span class="owner">' + it.owner + '</span>' +
+          '<span class="owner">' + ownerIconHtml(it.owner) + it.owner + '</span>' +
         '</div>' +
         issuesHtml(row.issues) +
       '</div>';
@@ -1726,6 +1733,81 @@
     btn.onclick = function(){ setView(btn.getAttribute("data-view")); };
   });
 
+  /* ---------------- Profile (icon and "Only mine") ---------------- */
+  // There is no sign-in in the demo, so the profile says who "I" am among the PM owners and lets
+  // each person pick an icon. Both are remembered in this browser, separately from the roadmap data.
+  var PROFILE_KEY = "roadmapProfile";
+  var profile = { me: OWNERS[0], icons: {} };
+  profile.icons[OWNERS[0]] = ANIMALS[0].id;
+  try {
+    var savedProfile = JSON.parse(localStorage.getItem(PROFILE_KEY));
+    if (savedProfile && OWNERS.indexOf(savedProfile.me) !== -1 && savedProfile.icons) profile = savedProfile;
+  } catch(e) {}
+  function saveProfile(){ try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch(e) {} }
+  function animalById(id){ return ANIMALS.filter(function(a){ return a.id === id; })[0]; }
+  // Empty when the person hasn't picked an icon. The wrapper carries the name as a tooltip, so the
+  // text of the surrounding element is unchanged.
+  function ownerIconHtml(owner, cls){
+    var a = animalById(profile.icons[owner]);
+    return a ? '<span class="owner-icon ' + (cls || "") + '" title="' + escapeAttr(a.label) + '">' + a.svg + '</span>' : "";
+  }
+  function refreshOwnerViews(){
+    renderGantt();
+    renderBoard();
+    if (state.view === "datacheck") renderDataCheck();
+    if (panelState.id && document.getElementById("overlay").classList.contains("open") && !panelState.editing) renderDetailPanel();
+  }
+  var profileBtn = document.getElementById("profileBtn"), profilePop = document.getElementById("profilePop");
+  function renderProfile(){
+    var a = animalById(profile.icons[profile.me]);
+    profileBtn.innerHTML = a ? a.svg : '<span class="avatar-initials">' + escapeHtml(profile.me.split(" ").map(function(p){ return p.charAt(0); }).join("")) + '</span>';
+    profileBtn.title = "Your profile: " + profile.me;
+    document.getElementById("onlyMineLabel").textContent = "Only mine";
+    profilePop.innerHTML =
+      '<div class="pp-row"><label for="ppMe">I am</label><select id="ppMe">' +
+        OWNERS.map(function(o){ return '<option value="' + escapeAttr(o) + '"' + (o === profile.me ? " selected" : "") + '>' + escapeHtml(o) + '</option>'; }).join("") +
+      '</select></div>' +
+      '<div class="pp-label">Icon for ' + escapeHtml(profile.me) + '</div>' +
+      '<div class="pp-grid">' +
+        [{ id: "", label: "None", svg: "" }].concat(ANIMALS).map(function(an){
+          var on = (profile.icons[profile.me] || "") === an.id;
+          return '<button type="button" class="pp-icon' + (on ? " on" : "") + '" data-animal="' + an.id + '" aria-pressed="' + on + '">' + (an.svg || '<span class="pp-none">–</span>') + '<span>' + an.label + '</span></button>';
+        }).join("") +
+      '</div>' +
+      '<p class="pp-note">Your icon shows beside your name wherever you are the PM owner. Saved in this browser.</p>';
+    document.getElementById("ppMe").onchange = function(e){
+      profile.me = e.target.value;
+      saveProfile();
+      renderProfile();
+      if (onlyMine) { renderGantt(); renderBoard(); }
+    };
+    Array.prototype.forEach.call(profilePop.querySelectorAll(".pp-icon"), function(btn){
+      btn.onclick = function(){
+        var id = btn.getAttribute("data-animal");
+        if (id) profile.icons[profile.me] = id; else delete profile.icons[profile.me];
+        saveProfile();
+        renderProfile();
+        refreshOwnerViews();
+      };
+    });
+  }
+  profileBtn.onclick = function(e){
+    e.stopPropagation();
+    var open = profilePop.hasAttribute("hidden");
+    if (open) profilePop.removeAttribute("hidden"); else profilePop.setAttribute("hidden", "");
+    profileBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  profilePop.onclick = function(e){ e.stopPropagation(); };
+  function closeProfilePop(){ profilePop.setAttribute("hidden", ""); profileBtn.setAttribute("aria-expanded", "false"); }
+  document.addEventListener("click", closeProfilePop);
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeProfilePop(); });
+  document.getElementById("onlyMine").onchange = function(e){
+    onlyMine = e.target.checked;
+    renderGantt();
+    renderBoard();
+  };
+  renderProfile();
+
   /* ---------------- Theme ---------------- */
   // Only the look changes: colours, type, shape and the word on the today flag. The choice is
   // remembered in this browser, separately from the roadmap data.
@@ -1785,7 +1867,7 @@
   var filterBarEl = document.getElementById("filterBar");
   var filtersToggle = document.getElementById("filtersToggle");
   function updateFiltersToggle(){
-    var active = Object.keys(state.filters).filter(function(k){ return anyActive(state.filters[k]); }).length;
+    var active = Object.keys(state.filters).filter(function(k){ return anyActive(state.filters[k]); }).length + (onlyMine ? 1 : 0);
     filtersToggle.textContent = active ? "Filters (" + active + ")" : "Filters";
   }
   filtersToggle.onclick = function(){

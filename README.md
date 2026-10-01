@@ -15,6 +15,7 @@ The vocabulary (initiative, work stream, PM owner, buckets, statuses) is defined
 - **Search and filters** across the Flight Plan and board, carried into exports.
 - **Exports**: CSV, a Flight Plan image sized for a 16:9 slide, and a dated PDF snapshot of whichever view is on screen.
 - **Initiative detail**: description (up to 50 words), budget, dependencies, Jira reference and a shared comment thread.
+- **Profile icon and Only mine**: pick a drawn animal icon that shows beside your name as PM owner, and narrow everything to the initiatives you own.
 - **Themes**: a dropdown in the top bar switches between Original, Sticker sheet, Night shift and Brick set. Only the look changes, and exports always use Original.
 - **"Viewing as" switch** (PM / Stakeholder / Admin) to demo the three permission tiers. In a real deployment the role would come from the platform's permissions, not a switch.
 

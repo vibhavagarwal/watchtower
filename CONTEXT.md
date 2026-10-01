@@ -21,6 +21,14 @@ _Avoid_: Owner (unqualified), driver, assignee
 
 ## People and permissions
 
+**Profile icon**:
+A small drawn animal a person picks to mark themselves, from a fixed set. It shows beside their name wherever they are the PM owner (Flight Plan, board, Data check, initiative panel). Optional, and saved in the browser; the demo has no sign-in, so the profile also says who "I" am among the PM owners.
+_Avoid_: Avatar, emoji, photo
+
+**Only mine**:
+A filter, next to the dropdowns, that narrows the Flight Plan and board to initiatives where the profile's person is the PM owner. Cleared by Clear all, and carried into exports like the other filters.
+_Avoid_: My items, assigned to me
+
 **PM**:
 The permission tier with full edit rights on every initiative and work stream, not only the ones they own.
 _Avoid_: PM owner (for the tier), editor
