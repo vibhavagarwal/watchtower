@@ -33,6 +33,7 @@ var BRANDS = [
 // the first one, Original.
 var THEMES = [
   { id: "original", label: "Original", todayWord: "Today ·" },
+  { id: "pastel", label: "Pastel", todayWord: "Today ·" },
   { id: "sticker", label: "Sticker sheet", todayWord: "Today ·" },
   { id: "night", label: "Night shift", todayWord: "Now ·" },
   { id: "brick", label: "Brick set", todayWord: "You are here ·" }
