@@ -28,6 +28,16 @@ var BRANDS = [
   { id:"FC", name:"Frostline Creamery", color:"var(--brand-f)", hex:"#6C8A54" }
 ];
 
+// A theme is one set of values for the colour, type, shape and texture tokens in css/styles.css
+// (the data-theme blocks), plus the word on the Flight Plan's today flag. Exports always use
+// the first one, Original.
+var THEMES = [
+  { id: "original", label: "Original", todayWord: "Today ·" },
+  { id: "sticker", label: "Sticker sheet", todayWord: "Today ·" },
+  { id: "night", label: "Night shift", todayWord: "Now ·" },
+  { id: "brick", label: "Brick set", todayWord: "You are here ·" }
+];
+
 // Timeline range is user-configurable: how many quarters of trailing history to
 // show, plus how many quarters forward from the current one (current quarter
 // counts as the first forward quarter). See rebuildTimelineRange() in app.js.

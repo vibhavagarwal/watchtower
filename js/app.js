@@ -394,7 +394,7 @@
   var BRAND_BADGE_MAX = 3;
   function brandCode(b){ return b.name.slice(0, 2); }
   function brandBadgeHtml(b){
-    return '<i class="brand-badge" style="background:' + b.hex + '" title="' + escapeAttr(b.name) + '">' + escapeHtml(brandCode(b)) + '</i>';
+    return '<i class="brand-badge" style="background:' + b.color + '" title="' + escapeAttr(b.name) + '">' + escapeHtml(brandCode(b)) + '</i>';
   }
   function brandBadgesHtml(it){
     if (isAllBrands(it)) return '<i class="brand-badge all" title="All brands"></i>';
@@ -549,6 +549,7 @@
         // Only the Blocked status outlines the bar; waiting on a dependency is the ⚠ icon.
         var bar = document.createElement("div");
         bar.className = "g-bar" + (it.status === "Blocked" ? " blocked" : "") + (cancelled ? " cancelled" : "");
+        bar.setAttribute("data-status", it.status);
         bar.style.left = leftPct + "%";
         bar.style.width = widthPct + "%";
         bar.style.background = cancelled ? "" : STATUS_COLOR[it.status];
@@ -631,7 +632,9 @@
     line.title = "Today — " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     var label = document.createElement("span");
     label.className = "g-today-label";
-    label.textContent = "Today · " + now.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    var todayDate = now.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    label.setAttribute("data-date", todayDate);
+    label.textContent = currentTheme().todayWord + " " + todayDate;
     line.appendChild(label);
     grid.appendChild(line);
   }
@@ -1633,6 +1636,11 @@
         width: fullWidth,
         windowWidth: Math.max(document.documentElement.clientWidth, fullWidth + 300),
         onclone: function(doc){
+          // Exports always use the Original look, whatever theme is on screen.
+          doc.documentElement.setAttribute("data-theme", THEMES[0].id);
+          Array.prototype.forEach.call(doc.querySelectorAll(".g-today-label"), function(el){
+            el.textContent = THEMES[0].todayWord + " " + el.getAttribute("data-date");
+          });
           var t = doc.getElementById(SNAPSHOT_TARGET[view]);
           t.style.width = fullWidth + "px";
           Array.prototype.forEach.call(t.querySelectorAll(".gantt-scroll, .gantt-wrap"), function(el){ el.style.overflow = "visible"; });
@@ -1717,6 +1725,27 @@
   Array.prototype.forEach.call(document.querySelectorAll(".nav-btn"), function(btn){
     btn.onclick = function(){ setView(btn.getAttribute("data-view")); };
   });
+
+  /* ---------------- Theme ---------------- */
+  // Only the look changes: colours, type, shape and the word on the today flag. The choice is
+  // remembered in this browser, separately from the roadmap data.
+  var THEME_KEY = "roadmapTheme";
+  function themeById(id){ return THEMES.filter(function(t){ return t.id === id; })[0] || THEMES[0]; }
+  function currentTheme(){ return themeById(document.documentElement.getAttribute("data-theme")); }
+  function applyTheme(id){
+    var t = themeById(id);
+    document.documentElement.setAttribute("data-theme", t.id);
+    document.getElementById("themeSelect").value = t.id;
+    try { localStorage.setItem(THEME_KEY, t.id); } catch(e) {}
+  }
+  (function initTheme(){
+    var sel = document.getElementById("themeSelect");
+    sel.innerHTML = THEMES.map(function(t){ return '<option value="' + t.id + '">' + t.label + '</option>'; }).join("");
+    var saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch(e) {}
+    applyTheme(saved);
+    sel.onchange = function(){ applyTheme(sel.value); renderGantt(); };
+  })();
 
   /* ---------------- View as (role) ---------------- */
   // Demo-only switch. In the real build the role comes from SharePoint list

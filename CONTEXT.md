@@ -80,6 +80,10 @@ _Avoid_: Kanban
 The list of initiatives and work streams whose data doesn't add up (overdue, missing or contradictory dates, missing leads). Visible to everyone, read-only for stakeholders; the only way to clear an entry is to fix the data.
 _Avoid_: Exceptions report, audit, issues list
 
+**Theme**:
+The look of the app: colours, type, corner shapes and texture, picked from the Theme dropdown in the top bar and remembered in the browser. It changes nothing about the data or the rules. The themes are Original, Sticker sheet, Night shift and Brick set; exports (CSV, image, PDF) always use Original.
+_Avoid_: Skin, mode, style
+
 ## Statuses
 
 **Cancelled**:
