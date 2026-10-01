@@ -34,7 +34,7 @@ The permission tier with full edit rights on every initiative and work stream, n
 _Avoid_: PM owner (for the tier), editor
 
 **Stakeholder**:
-The permission tier that can view everything and comment, but not edit. Includes leadership.
+The permission tier that can view the Flight Plan, the board and each initiative, and comment, but not edit. Doesn't see the Work streams or Data check views. Includes leadership.
 _Avoid_: Viewer, reader, guest
 
 **Admin**:
@@ -85,7 +85,7 @@ The Now / Next / Later view: initiatives as cards in buckets.
 _Avoid_: Kanban
 
 **Data check**:
-The list of initiatives and work streams whose data doesn't add up (overdue, missing or contradictory dates, missing leads). Visible to everyone, read-only for stakeholders; the only way to clear an entry is to fix the data.
+The list of initiatives and work streams whose data doesn't add up (overdue, missing or contradictory dates, missing leads). Visible to PMs and Admins, not stakeholders; the only way to clear an entry is to fix the data.
 _Avoid_: Exceptions report, audit, issues list
 
 **Theme**:

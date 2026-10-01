@@ -1234,8 +1234,8 @@
     }).join("");
 
     wrap.innerHTML =
-      '<p class="view-note">PM Lead, Eng Lead and PMO Lead are reference fields: they don\'t drive permissions or approvals, and can be filled in after a work stream is created. A missing lead shows up in Data check. Any PM can rename a work stream here' +
-        (isAdmin() ? '; as an Admin you can also remove an empty one, or merge a duplicate into another work stream (its initiatives move across and the target\'s leads are kept).' : '.') + '</p>' +
+      '<p class="view-note">Leads are for reference and don\'t change who can edit. A missing lead shows up in Data check.' +
+        (isAdmin() ? ' As an Admin you can also merge a duplicate work stream into another, or remove an empty one.' : '') + '</p>' +
       '<div class="gantt-wrap" style="overflow-x:auto"><table class="ws-table">' + head + '<tbody>' + rows + '</tbody></table></div>';
 
     Array.prototype.forEach.call(wrap.querySelectorAll("input[data-field]"), function(inp){
@@ -1317,7 +1317,7 @@
     }).filter(function(row){ return row.issues.length > 0; });
 
     var intro = '<p class="view-note">' +
-      'Everyone can see this; it\'s read-only for stakeholders. Entries are derived straight from the data and can\'t be dismissed: the only way to clear one is to fix the initiative or work stream. This isn\'t about policing — a date moving because of a blocker is normal — it\'s here so drift is visible rather than silent. Cancelled initiatives never appear.' +
+      'An entry clears only when the data is fixed; it can\'t be dismissed. A date that moves because of a blocker is normal. This list just makes drift visible. Cancelled initiatives never appear.' +
       '</p>';
 
     if (!flagged.length && !wsFlagged.length){
@@ -1717,7 +1717,7 @@
   var VIEW_META = {
     gantt: { title: "Flight Plan", desc: "Initiatives by start and end date, grouped by work stream." },
     board: { title: "Now / Next / Later", desc: "Initiatives grouped by when they end." },
-    workstreams: { title: "Work streams", desc: "Leads for each work stream, for reference. No approval needed to add one." },
+    workstreams: { title: "Work streams", desc: "Every work stream with its three leads. Any PM can add one without approval." },
     datacheck: { title: "Data check", desc: "Initiatives and work streams whose data doesn't add up." },
     admin: { title: "How buckets work", desc: "The board's buckets are always computed, never a separate setting." }
   };
@@ -1894,6 +1894,8 @@
       panelState.editing = false;
       renderDetailPanel();
     }
+    // Work streams and Data check are for PMs and Admins; a stakeholder on one of them goes back to the Flight Plan.
+    if (!isPm() && (state.view === "workstreams" || state.view === "datacheck")) setView("gantt");
     if (state.view === "workstreams") renderWorkstreams();
     showToast("Viewing as " + ROLE_LABELS[role]);
   }
