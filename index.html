@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roadmap — Work Streams</title>
+<title>Watch Tower</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Space+Grotesk:wght@400..700&family=Fredoka:wght@400..700&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 
 <div class="app">
   <header class="top">
-    <div class="top-mark">Roadmap</div>
+    <div class="top-mark">Watch Tower</div>
     <button class="rail-toggle" id="railToggle" type="button">☰ Menu</button>
     <nav class="rail" id="rail" aria-label="Views">
       <button class="nav-btn active" data-view="gantt">Flight Plan</button>
@@ -42,7 +42,7 @@
     <div class="topbar">
       <div class="topbar-left">
         <h1 class="sr-only" id="viewTitle">Flight Plan</h1>
-        <p class="sr-only" id="viewDesc">Initiatives by start and end date, grouped by work stream.</p>
+        <p class="view-desc" id="viewDesc">Initiatives by start and end date, grouped by work stream.</p>
         <button class="link-btn" id="bucketsLink" type="button" style="display:none">How buckets work</button>
         <button class="link-btn" id="bucketsBack" type="button" style="display:none">← Back to the board</button>
       </div>
@@ -80,6 +80,7 @@
       </div>
       <div class="only-mine-wrap" id="onlyMineWrap">
         <label class="only-mine"><input type="checkbox" id="onlyMine"><span id="onlyMineLabel">Only mine</span></label>
+        <button class="avatar-btn" id="profileBtnFilter" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
       </div>
       <div class="filter-sort" id="ddSort">
         <label class="filter-field-label" for="sortSelect">Sort by</label>

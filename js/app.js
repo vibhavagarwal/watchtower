@@ -1518,7 +1518,7 @@
     var now = new Date();
     ctx.fillStyle = "#14181F";
     ctx.font = "bold 40px sans-serif";
-    ctx.fillText("Roadmap — Flight Plan", pad, pad + 30);
+    ctx.fillText("Watch Tower — Flight Plan", pad, pad + 30);
     ctx.font = "20px sans-serif";
     ctx.fillStyle = "#6B6559";
     var filterParts = activeFilterSummary({ skipWs: true });
@@ -1680,7 +1680,7 @@
 
       function header(){
         pdf.setFont("helvetica", "bold"); pdf.setFontSize(15); pdf.setTextColor(20, 24, 31);
-        pdf.text("Roadmap — " + VIEW_META[view].title, margin, margin + 8);
+        pdf.text("Watch Tower — " + VIEW_META[view].title, margin, margin + 8);
         pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(107, 101, 89);
         var lines = pdf.splitTextToSize(meta, pageW - margin * 2);
         pdf.text(lines, margin, margin + 24);
@@ -1716,10 +1716,10 @@
   /* ---------------- Nav ---------------- */
   var VIEW_META = {
     gantt: { title: "Flight Plan", desc: "Initiatives by start and end date, grouped by work stream." },
-    board: { title: "Now / Next / Later", desc: "Derived from each initiative's status and end date — see How buckets work for the exact logic." },
-    workstreams: { title: "Work streams", desc: "Each work stream has a PM Lead, Eng Lead and PMO Lead for reference. No approval needed to add one." },
-    datacheck: { title: "Data check", desc: "Initiatives and work streams whose data doesn't add up, visible to everyone so drift gets fixed." },
-    admin: { title: "How buckets work", desc: "Last quarter, Now, Next, Later and Backlog are always computed, never a separate setting." }
+    board: { title: "Now / Next / Later", desc: "Initiatives grouped by when they end." },
+    workstreams: { title: "Work streams", desc: "Leads for each work stream, for reference. No approval needed to add one." },
+    datacheck: { title: "Data check", desc: "Initiatives and work streams whose data doesn't add up." },
+    admin: { title: "How buckets work", desc: "The board's buckets are always computed, never a separate setting." }
   };
 
   function setView(view){
@@ -1772,12 +1772,14 @@
     if (state.view === "datacheck") renderDataCheck();
     if (panelState.id && document.getElementById("overlay").classList.contains("open") && !panelState.editing) renderDetailPanel();
   }
-  var profileBtn = document.getElementById("profileBtn"), profilePop = document.getElementById("profilePop");
+  var profileBtn = document.getElementById("profileBtn"), profileBtnFilter = document.getElementById("profileBtnFilter"), profilePop = document.getElementById("profilePop");
   function renderProfile(){
     var a = animalById(profile.icons[profile.me]);
     profileBtn.innerHTML = (a ? a.svg : '<span class="avatar-initials">' + escapeHtml(profile.me.split(" ").map(function(p){ return p.charAt(0); }).join("")) + '</span>') +
       '<span class="pc-name">' + escapeHtml(shortName(profile.me)) + '</span>';
     profileBtn.title = "Your profile: " + profile.me;
+    profileBtnFilter.innerHTML = a ? a.svg : '<span class="avatar-initials">' + escapeHtml(profile.me.split(" ").map(function(p){ return p.charAt(0); }).join("")) + '</span>';
+    profileBtnFilter.title = "Your profile: " + profile.me;
     profilePop.innerHTML =
       '<div class="pp-row"><label for="ppMe">I am</label><select id="ppMe">' +
         OWNERS.map(function(o){ return '<option value="' + escapeAttr(o) + '"' + (o === profile.me ? " selected" : "") + '>' + escapeHtml(o) + '</option>'; }).join("") +
@@ -1806,14 +1808,35 @@
       };
     });
   }
-  profileBtn.onclick = function(e){
-    e.stopPropagation();
-    var open = profilePop.hasAttribute("hidden");
-    if (open) profilePop.removeAttribute("hidden"); else profilePop.setAttribute("hidden", "");
-    profileBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  };
+  // One popover serves both buttons (the top bar chip and the one beside Only mine); it opens
+  // under whichever was clicked.
+  function openProfilePop(btn){
+    var open = profilePop.hasAttribute("hidden") || profilePop.getAttribute("data-for") !== btn.id;
+    closeProfilePop();
+    if (!open) return;
+    profilePop.removeAttribute("hidden");
+    profilePop.setAttribute("data-for", btn.id);
+    placeProfilePop();
+    btn.setAttribute("aria-expanded", "true");
+  }
+  // Keep the popover under its button when the page scrolls or resizes.
+  function placeProfilePop(){
+    var btn = document.getElementById(profilePop.getAttribute("data-for"));
+    if (!btn || profilePop.hasAttribute("hidden")) return;
+    var r = btn.getBoundingClientRect(), w = profilePop.offsetWidth;
+    profilePop.style.top = (r.bottom + 6) + "px";
+    profilePop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+  }
+  profileBtn.onclick = function(e){ e.stopPropagation(); openProfilePop(profileBtn); };
+  profileBtnFilter.onclick = function(e){ e.stopPropagation(); openProfilePop(profileBtnFilter); };
   profilePop.onclick = function(e){ e.stopPropagation(); };
-  function closeProfilePop(){ profilePop.setAttribute("hidden", ""); profileBtn.setAttribute("aria-expanded", "false"); }
+  function closeProfilePop(){
+    profilePop.setAttribute("hidden", "");
+    profileBtn.setAttribute("aria-expanded", "false");
+    profileBtnFilter.setAttribute("aria-expanded", "false");
+  }
+  window.addEventListener("resize", placeProfilePop);
+  window.addEventListener("scroll", placeProfilePop, true);
   document.addEventListener("click", closeProfilePop);
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeProfilePop(); });
   document.getElementById("onlyMine").onchange = function(e){
