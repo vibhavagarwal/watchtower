@@ -82,6 +82,15 @@
     </div>
 
     <div class="filter-bar" id="rangeBar">
+      <div class="range-tools" title="How much of the calendar the Flight Plan shows, relative to the current quarter.">
+        <span class="filter-field-label timeline-label">Timeline</span>
+        <label class="filter-field-label" for="historySelect">History</label>
+        <select id="historySelect" style="width:auto"></select>
+        <label class="filter-field-label" for="forwardSelect">Forward</label>
+        <select id="forwardSelect" style="width:auto"></select>
+        <button class="btn btn-sm" id="collapseAll" type="button">Collapse all</button>
+        <button class="btn btn-sm" id="expandAll" type="button">Expand all</button>
+      </div>
       <div class="legend">
         <span><i style="background:var(--status-discovery)"></i>Discovery</span>
         <span><i style="background:var(--status-not-started)"></i>Not started</span>
@@ -92,14 +101,6 @@
         <span>⚠ waiting on a dependency</span>
         <span>⏰ overdue</span>
         <span><i class="legend-today"></i>Today</span>
-      </div>
-      <div class="range-tools" title="How much of the calendar the Flight Plan shows, relative to the current quarter.">
-        <label class="filter-field-label" for="historySelect">History</label>
-        <select id="historySelect" style="width:auto"></select>
-        <label class="filter-field-label" for="forwardSelect">Forward</label>
-        <select id="forwardSelect" style="width:auto"></select>
-        <button class="btn btn-sm" id="collapseAll" type="button">Collapse all</button>
-        <button class="btn btn-sm" id="expandAll" type="button">Expand all</button>
       </div>
     </div>
 
