@@ -208,8 +208,9 @@ h1 { font-family: var(--font-head); font-stretch: var(--head-stretch); font-weig
 .btn-sm { padding: 5px 10px; font-size: 12.5px; }
 
 .filter-bar { padding: 0; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative; z-index: 5; }
-.filter-bar label.filter-field-label { font-size: 12.5px; color: var(--muted); }
-.filter-sort { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.filter-bar .filter-field-label { font-size: 12.5px; color: var(--muted); }
+.filter-sort { margin-left: 12px; display: flex; align-items: center; gap: 6px; }
+.filter-bar .filter-clear { margin-left: 4px; }
 .filter-bar .filters-toggle { display: none; }
 .range-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .filter-dd { position: relative; }
@@ -438,7 +439,7 @@ textarea { resize: vertical; min-height: 56px; }
   /* Filters: search stays in view; the dropdowns sit behind a Filters button. */
   .filter-search { flex: 1 1 0; max-width: none; min-width: 0; }
   .filter-bar .filters-toggle { display: inline-flex; align-items: center; gap: 6px; }
-  .filter-bar .filter-dd, .filter-bar .filter-sort, .filter-bar .filter-clear { display: none; }
+  .filter-bar .filter-dd, .filter-bar .filter-sort, .filter-bar .filter-clear, .filter-bar .filter-by { display: none; }
   .filter-bar.filters-open { display: grid; grid-template-columns: 1fr 1fr; }
   .filter-bar.filters-open .filter-search { grid-column: 1 / 2; }
   .filter-bar.filters-open .filters-toggle { grid-column: 2 / 3; justify-content: center; }
