@@ -689,3 +689,8 @@ textarea { resize: vertical; min-height: 56px; }
   .range-tools .btn { grid-column: 1 / -1; }
   .profile-wrap { margin-left: auto; }
 }
+
+/* ---- Logo: a tower whose light becomes status-coloured bars; follows the theme's top bar ---- */
+.top-mark { display: flex; align-items: center; gap: 9px; }
+.logo { width: 32px; height: 32px; flex: none; }
+.logo-bar { stroke: var(--top-mark); stroke-opacity: .3; stroke-width: .8; }

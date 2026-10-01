@@ -33,6 +33,7 @@ Opening `index.html` directly from disk also works, but a static server is close
 
 ```
 index.html            page shell — markup only, no inline style or script
+assets/favicon.svg    tab icon
 css/styles.css        all styling
 js/data.js            constants and synthetic seed data
 js/app.js             application logic — state, rendering, filters, exports
