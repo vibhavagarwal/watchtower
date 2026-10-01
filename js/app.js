@@ -681,8 +681,8 @@
     var buckets = [
       {key:"Last quarter", desc:"Completed in " + quarterLabelFromDate(addMonths(currentQuarterStart(now), -3)) + " — what was just delivered. Complete initiatives only."},
       {key:"Now", desc:"End date falls in " + quarterLabelFromDate(now) + ", or it's overdue. Includes initiatives completed this quarter."},
-      {key:"Next", desc:"End date falls in the following calendar quarter."},
-      {key:"Later", desc:"End date falls beyond the next calendar quarter — prioritized or already in motion."},
+      {key:"Next", desc:"End date falls in " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 3)) + "."},
+      {key:"Later", desc:"End date falls in " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 6)) + " or later — prioritized or already in motion."},
       {key:"Backlog", desc:"No dates. Only valid for Discovery, Not Started or Deferred."}
     ];
     var items = visibleItems();
@@ -1276,8 +1276,8 @@
     wrap.innerHTML =
       box("Last quarter — " + lastLbl, "Complete initiatives whose end date fell in the previous calendar quarter: what was just delivered. Only Complete initiatives appear here, and they leave the board after that quarter.") +
       box("Now — " + quarterLabelFromDate(now), "The end date falls in the current calendar quarter, or has already passed without the initiative being Complete. Overdue initiatives stay in Now with an overdue flag, so they don't get lost. A Complete initiative stays in Now while its end date is in this quarter, then moves to Last quarter.") +
-      box("Next", "End date falls in the calendar quarter right after this one.") +
-      box("Later", "End date falls two or more calendar quarters out. These initiatives are still prioritized, and may already be in progress — they're just not landing soon.") +
+      box("Next — " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 3)), "End date falls in the calendar quarter right after this one.") +
+      box("Later — " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 6)) + " onward", "End date falls two or more calendar quarters out. These initiatives are still prioritized, and may already be in progress — they're just not landing soon.") +
       box("Backlog", "No dates. Only valid while status is Discovery, Not Started or Deferred. Deferred initiatives carry a Deferred tag so they read apart from new ideas; once work moves to In Progress, it needs dates.") +
       box("Cancelled", "Not on the board or the Flight Plan unless you tick Cancelled in the Status filter. Search still finds cancelled initiatives, and changing the status back revives one.") +
       '<p style="font-size:12.5px;color:var(--muted);max-width:560px">This isn\'t a setting — the bucket is always computed straight from each initiative\'s status and end date, so the board can never say something different from the initiative itself. See <strong>Data check</strong> for initiatives whose data doesn\'t line up.</p>';
