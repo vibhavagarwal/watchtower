@@ -575,6 +575,15 @@
     }
 
     renderTodayLine(grid);
+    updateCollapseToggle();
+  }
+
+  // Collapse all and Expand all share one slot: show the one that does something useful.
+  function updateCollapseToggle(){
+    var collapsedN = state.workstreams.filter(function(w){ return state.collapsed[w.id]; }).length;
+    var mostlyCollapsed = collapsedN > 0 && collapsedN * 2 >= state.workstreams.length;
+    document.getElementById("collapseAll").hidden = mostlyCollapsed;
+    document.getElementById("expandAll").hidden = !mostlyCollapsed;
   }
 
   function toggleWorkstream(wsId){
@@ -662,7 +671,11 @@
   }
   // The card's status line says the status in words, so the colour edge isn't the only signal.
   function cardStatusLine(it){
-    if (!it.end) return it.status + ", no dates";
+    if (!it.end) {
+      // A Backlog initiative has no dates by definition; one that needs dates gets flagged.
+      if (!requiresDates(it.status)) return it.status;
+      return it.status + ', <b class="od">' + (it.start ? "no end date" : "no dates") + '</b>';
+    }
     if (it.status === "Complete") {
       return new Date(it.end) <= new Date() ? "Completed " + dueDateText(it.end) : "Complete, due by " + dueDateText(it.end);
     }
@@ -671,7 +684,7 @@
     return it.status + ", due by " + dueDateText(it.end);
   }
   function priorityHtml(p){
-    return '<span class="prio p-' + (p || "").toLowerCase() + '"><span class="bars"><i></i><i></i><i></i></span>' + escapeHtml(p || "") + '</span>';
+    return '<span class="prio" title="Priority within the work stream">' + escapeHtml(p || "") + '</span>';
   }
   function boardCardHtml(it){
     var ws = wsById(it.ws);
@@ -812,7 +825,7 @@
             (isAdmin() ? '<button class="btn btn-sm btn-danger" id="deleteBtn">Delete</button>' : '') +
             '<button class="close-x" id="closePanel">✕</button></div>' +
         '</div>' +
-        '<p style="font-size:11.5px;color:var(--muted);margin:2px 0 10px">' + roleNote() + '</p>' +
+        (isPm() ? '' : '<p style="font-size:11.5px;color:var(--muted);margin:2px 0 10px">' + roleNote() + '</p>') +
         '<div class="panel-meta">' +
           '<span class="tag ws-pill">' + (ws ? escapeHtml(ws.name) : "—") + '</span>' +
           brandTagsHtml(it) +
@@ -1702,7 +1715,7 @@
 
   /* ---------------- Nav ---------------- */
   var VIEW_META = {
-    gantt: { title: "Flight Plan", desc: "Initiatives plotted by start and end date, grouped by work stream, one quarter per column." },
+    gantt: { title: "Flight Plan", desc: "Initiatives by start and end date, grouped by work stream." },
     board: { title: "Now / Next / Later", desc: "Derived from each initiative's status and end date — see How buckets work for the exact logic." },
     workstreams: { title: "Work streams", desc: "Each work stream has a PM Lead, Eng Lead and PMO Lead for reference. No approval needed to add one." },
     datacheck: { title: "Data check", desc: "Initiatives and work streams whose data doesn't add up, visible to everyone so drift gets fixed." },
@@ -1712,8 +1725,10 @@
   function setView(view){
     state.view = view;
     Array.prototype.forEach.call(document.querySelectorAll(".nav-btn"), function(btn){
-      btn.classList.toggle("active", btn.getAttribute("data-view") === view);
+      btn.classList.toggle("active", btn.getAttribute("data-view") === (view === "admin" ? "board" : view));
     });
+    document.getElementById("bucketsLink").style.display = view === "board" ? "" : "none";
+    document.getElementById("bucketsBack").style.display = view === "admin" ? "" : "none";
     document.getElementById("viewGantt").style.display = view === "gantt" ? "" : "none";
     document.getElementById("viewBoard").style.display = view === "board" ? "" : "none";
     document.getElementById("viewWorkstreams").style.display = view === "workstreams" ? "" : "none";
@@ -1760,9 +1775,9 @@
   var profileBtn = document.getElementById("profileBtn"), profilePop = document.getElementById("profilePop");
   function renderProfile(){
     var a = animalById(profile.icons[profile.me]);
-    profileBtn.innerHTML = a ? a.svg : '<span class="avatar-initials">' + escapeHtml(profile.me.split(" ").map(function(p){ return p.charAt(0); }).join("")) + '</span>';
+    profileBtn.innerHTML = (a ? a.svg : '<span class="avatar-initials">' + escapeHtml(profile.me.split(" ").map(function(p){ return p.charAt(0); }).join("")) + '</span>') +
+      '<span class="pc-name">' + escapeHtml(shortName(profile.me)) + '</span>';
     profileBtn.title = "Your profile: " + profile.me;
-    document.getElementById("onlyMineLabel").textContent = "Only mine";
     profilePop.innerHTML =
       '<div class="pp-row"><label for="ppMe">I am</label><select id="ppMe">' +
         OWNERS.map(function(o){ return '<option value="' + escapeAttr(o) + '"' + (o === profile.me ? " selected" : "") + '>' + escapeHtml(o) + '</option>'; }).join("") +
@@ -1877,6 +1892,8 @@
   filterBarEl.addEventListener("change", updateFiltersToggle);
   document.getElementById("clearFilters").addEventListener("click", updateFiltersToggle);
 
+  document.getElementById("bucketsLink").onclick = function(){ setView("admin"); };
+  document.getElementById("bucketsBack").onclick = function(){ setView("board"); };
   document.getElementById("collapseAll").onclick = function(){ setAllCollapsed(true); };
   document.getElementById("expandAll").onclick = function(){ setAllCollapsed(false); };
 

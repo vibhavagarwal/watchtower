@@ -20,7 +20,6 @@
       <button class="nav-btn" data-view="board">Now / Next / Later</button>
       <button class="nav-btn" data-view="workstreams">Work streams</button>
       <button class="nav-btn" data-view="datacheck">Data check <span class="nav-count" id="dataCheckCount" aria-label="items to check"></span></button>
-      <button class="nav-btn" data-view="admin">How buckets work</button>
     </nav>
     <div class="role-toggle">
       <label class="role-label" for="themeSelect">Theme</label>
@@ -31,18 +30,23 @@
         <button type="button" data-role="stakeholder">Stakeholder</button>
         <button type="button" data-role="admin">Admin</button>
       </div>
+      <div class="profile-wrap">
+        <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
+        <div class="profile-pop" id="profilePop" hidden></div>
+      </div>
       <div class="role-hint" id="roleHint"></div>
     </div>
   </header>
 
   <main class="main">
     <div class="topbar">
-      <div>
-        <h1 id="viewTitle">Flight Plan</h1>
-        <p class="view-desc" id="viewDesc">Initiatives plotted by start and end date, grouped by work stream, one quarter per column.</p>
+      <div class="topbar-left">
+        <h1 class="sr-only" id="viewTitle">Flight Plan</h1>
+        <p class="sr-only" id="viewDesc">Initiatives by start and end date, grouped by work stream.</p>
+        <button class="link-btn" id="bucketsLink" type="button" style="display:none">How buckets work</button>
+        <button class="link-btn" id="bucketsBack" type="button" style="display:none">← Back to the board</button>
       </div>
       <div class="actions">
-        <button class="btn btn-ghost" id="resetBtn">Reset demo data</button>
         <button class="btn" id="exportBtn">Export</button>
         <button class="btn btn-primary pm-only" id="newItemBtn">+ New initiative</button>
       </div>
@@ -76,8 +80,6 @@
       </div>
       <div class="only-mine-wrap" id="onlyMineWrap">
         <label class="only-mine"><input type="checkbox" id="onlyMine"><span id="onlyMineLabel">Only mine</span></label>
-        <button class="avatar-btn" id="profileBtn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
-        <div class="profile-pop" id="profilePop" hidden></div>
       </div>
       <div class="filter-sort" id="ddSort">
         <label class="filter-field-label" for="sortSelect">Sort by</label>
@@ -105,7 +107,6 @@
         <span><i class="legend-cancelled"></i>Cancelled (when selected)</span>
         <span>⚠ waiting on a dependency</span>
         <span>⏰ overdue</span>
-        <span><i class="legend-today"></i>Today</span>
       </div>
     </div>
 
@@ -126,7 +127,7 @@
     <div id="viewDatacheck" style="display:none"></div>
     <div id="viewAdmin" style="display:none"></div>
 
-    <p class="demo-note"><strong>Demo mode.</strong> Invented sample data, runs in your browser only. Edits, comments and new work streams save locally so the mock stays put on reload; nothing here touches SharePoint yet.</p>
+    <p class="demo-note"><strong>Demo mode.</strong> Invented sample data, runs in your browser only. Edits, comments and new work streams save locally so the mock stays put on reload; nothing here touches SharePoint yet. <button class="link-btn" id="resetBtn" type="button">Reset demo data</button></p>
   </main>
 </div>
 
