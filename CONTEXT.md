@@ -33,13 +33,25 @@ _Avoid_: My items, assigned to me
 The permission tier with full edit rights on every initiative and work stream, not only the ones they own.
 _Avoid_: PM owner (for the tier), editor
 
+**PMO**:
+The permission tier that can do everything a PM can, and is the only one that can approve initiatives. A person, not to be confused with the **PMO Lead**, a reference role on a work stream.
+_Avoid_: PMO (for the work stream lead)
+
 **Stakeholder**:
 The permission tier that can view the Flight Plan, the board and each initiative, and comment, but not edit. Doesn't see the Work streams or Data check views. Includes leadership.
 _Avoid_: Viewer, reader, guest
 
 **Admin**:
-A person assigned to tidy up the data: merge and remove work streams, hard-delete initiatives, and delete inappropriate comments. There can be more than one, and each has every other right PMs have too.
+A person assigned to tidy up the data: merge and remove work streams, hard-delete initiatives, delete inappropriate comments, and unlock approved initiatives. There can be more than one, and each has every other right PMs have too.
 _Avoid_: Owner, superuser
+
+**Approval month**:
+The month, with its year, in which an initiative is or will be approved. Required on every initiative. Tentative until a PMO approves it, then locked together with the approved status. A new initiative always starts unapproved.
+_Avoid_: Commit date, target month
+
+**Approved**:
+An initiative a PMO has approved and committed. Work can start before approval, but it still needs approving; Data check lists started work that isn't approved. The PMO approves from the initiative panel, on a screen showing the approval month, start date and end date (prefilled, editable, end date required); confirming locks the approved status and the approval month. Only an Admin can unlock it, which returns it to unapproved, and the Admin sets a tentative month at the same time. The status shows on the Approvals board and the initiative panel, not on the Flight Plan or Now / Next / Later.
+_Avoid_: Committed, signed off, locked (as the status name)
 
 **Priority**:
 High, Medium or Low, relative to the other initiatives in the same work stream, not across the whole roadmap. Doesn't affect which bucket an initiative is in.
@@ -84,9 +96,17 @@ _Avoid_: Gantt, timeline, roadmap view
 The Now / Next / Later view: initiatives as cards in buckets.
 _Avoid_: Kanban
 
+**Approvals board**:
+The view that groups initiatives by approval month in five columns: Earlier, this month, next month, the month after, and Later. Within a column, Approved sits above Tentative. The current month's column is wider. PMs, PMOs and Admins drag a tentative card to another column to change its month; Earlier and Later ask which month. Later has its own search by initiative name or month.
+_Avoid_: Commitments board, approval kanban
+
 **Data check**:
 The list of initiatives and work streams whose data doesn't add up (overdue, missing or contradictory dates, missing leads). Visible to PMs and Admins, not stakeholders; the only way to clear an entry is to fix the data.
 _Avoid_: Exceptions report, audit, issues list
+
+**How it works**:
+A page visible to everyone, with diagrams, explaining the buckets, statuses, the approval flow and who can do what. Update it in the same change as any rule it describes.
+_Avoid_: Help, guide, rules page
 
 **Theme**:
 The look of the app: colours, type, corner shapes and texture, picked from the Theme dropdown in the top bar and remembered in the browser. It changes nothing about the data or the rules. The themes are Original, Pastel, Sticker sheet, Night shift and Brick set; exports (CSV, image, PDF) always use Original.
@@ -99,7 +119,7 @@ An initiative that was stopped and won't be done as planned. Kept on record, not
 _Avoid_: Deleted, dropped, killed, archived
 
 **Deferred**:
-An initiative that's still wanted but pushed out with no committed timing. Setting it clears the initiative's dates.
+An initiative that's still wanted but pushed out with no committed timing. Always sits in Backlog, approved or not, and keeps its tentative dates; past dates are fine and never flagged.
 _Avoid_: On hold, parked, paused, deprioritized
 
 **Revive**:
@@ -125,4 +145,4 @@ Initiatives ending in the calendar quarter right after the current one.
 Initiatives ending two or more calendar quarters out.
 
 **Backlog**:
-Initiatives with no dates; only valid while status is Discovery, Not Started or Deferred. Deferred initiatives are tagged so they read apart from new ideas.
+Plans nobody has committed to or started: Deferred initiatives, and Discovery or Not Started initiatives that aren't approved yet. Never on the Flight Plan. Every initiative has a start date (tentative until approved); the end date is optional here and becomes required once work starts or the initiative is approved. Approval or starting work takes an initiative out of Backlog (Deferred stays).

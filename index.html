@@ -27,8 +27,10 @@
     <nav class="rail" id="rail" aria-label="Views">
       <button class="nav-btn active" data-view="gantt">Flight Plan</button>
       <button class="nav-btn" data-view="board">Now / Next / Later</button>
+      <button class="nav-btn" data-view="approvals">Approvals</button>
       <button class="nav-btn pm-only" data-view="workstreams">Work streams</button>
       <button class="nav-btn pm-only" data-view="datacheck">Data check <span class="nav-count" id="dataCheckCount" aria-label="items to check"></span></button>
+      <button class="nav-btn" data-view="rules">How it works</button>
     </nav>
     <div class="role-toggle">
       <label class="role-label" for="themeSelect">Theme</label>
@@ -36,6 +38,7 @@
       <span class="role-label">Viewing as</span>
       <div class="role-seg" id="roleSeg">
         <button type="button" data-role="pm">PM</button>
+        <button type="button" data-role="pmo">PMO</button>
         <button type="button" data-role="stakeholder">Stakeholder</button>
         <button type="button" data-role="admin">Admin</button>
       </div>
@@ -52,8 +55,6 @@
       <div class="topbar-left">
         <h1 class="sr-only" id="viewTitle">Flight Plan</h1>
         <p class="view-desc" id="viewDesc">Initiatives by start and end date, grouped by work stream.</p>
-        <button class="link-btn" id="bucketsLink" type="button" style="display:none">How buckets work</button>
-        <button class="link-btn" id="bucketsBack" type="button" style="display:none">← Back to the board</button>
       </div>
       <div class="actions">
         <button class="btn" id="exportBtn">Export</button>
@@ -87,7 +88,7 @@
         <button class="filter-dd-btn" type="button"><span class="flabel">Value driver</span><span class="arrow">▾</span></button>
         <div class="filter-dd-panel" id="fValueDriver"></div>
       </div>
-      <div class="only-mine-wrap" id="onlyMineWrap">
+      <div class="only-mine-wrap pm-only" id="onlyMineWrap">
         <label class="only-mine"><input type="checkbox" id="onlyMine"><span id="onlyMineLabel">Only mine</span></label>
         <button class="avatar-btn" id="profileBtnFilter" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
       </div>
@@ -133,9 +134,13 @@
       <div class="board" id="boardGrid"></div>
     </div>
 
+    <div id="viewApprovals" style="display:none">
+      <div class="board approval-board" id="approvalsGrid"></div>
+    </div>
+
     <div id="viewWorkstreams" style="display:none"></div>
     <div id="viewDatacheck" style="display:none"></div>
-    <div id="viewAdmin" style="display:none"></div>
+    <div id="viewRules" style="display:none"></div>
 
     <p class="demo-note"><strong>Demo mode.</strong> Invented sample data, runs in your browser only. Edits, comments and new work streams save locally so the mock stays put on reload; nothing here touches SharePoint yet. <button class="link-btn" id="resetBtn" type="button">Reset demo data</button></p>
   </main>

@@ -114,8 +114,8 @@ var SEED = [
    start:qd(0,0,15), end:qd(1,2,15), deps:["d1"], valueDriver:"Top Line Growth", jira:"DO-140", budget:90000,
    description:"Keep items, modifiers and prices on delivery marketplaces in step with our own app so guests see the same menu everywhere."}, // Not Started, start date passed
   {id:"d5", name:"Voice ordering pilot", ws:"ws_dig", brands:["NP"], status:"Deferred", priority:"Low", owner:"Alex Rivera",
-   start:"", end:"", deps:[], valueDriver:"Top Line Growth", jira:"", budget:null,
-   description:"Pilot phone ordering through a voice assistant at a handful of pizza stores during peak hours."}, // Backlog, Deferred tag
+   start:qd(2,0,1), end:"", deps:[], valueDriver:"Top Line Growth", jira:"", budget:null,
+   description:"Pilot phone ordering through a voice assistant at a handful of pizza stores during peak hours."}, // Backlog, Deferred, tentative start only
 
   /* Loyalty & CRM */
   {id:"l1", name:"Tiered rewards launch", ws:"ws_loy", brands:["CK","FC"], status:"In Progress", priority:"High", owner:"Dana Ortiz",
@@ -125,11 +125,15 @@ var SEED = [
    start:qd(-1,0,5), end:qd(-1,2,10), deps:[], valueDriver:"Top Line Growth", jira:"LY-188", budget:40000,
    description:"Send each loyalty member a free drink offer during their birthday week, with no manual list pulls."}, // Last quarter column
   {id:"l3", name:"Personalized offers engine", ws:"ws_loy", brands:[], status:"Discovery", priority:"Medium", owner:"Dana Ortiz",
-   start:"", end:"", deps:["a3"], valueDriver:"Top Line Growth", jira:"", budget:null,
+   start:qd(1,2,1), end:"", deps:["a3"], valueDriver:"Top Line Growth", jira:"", budget:null,
    description:"Explore choosing each member's offers from their order history instead of one offer for everyone."}, // blank brand; depends on a Deferred initiative but has no dates, so not flagged
   {id:"l4", name:"Guest feedback surveys", ws:"ws_loy", brands:["ALL"], status:"Cancelled", priority:"Low", owner:"Marcus Hill",
    start:qd(-1,0,1), end:qd(0,1,15), deps:[], valueDriver:"KTLO", jira:"LY-176", budget:null,
    description:"Build our own post-visit survey and reporting instead of the vendor tool."}, // hidden unless Cancelled is ticked
+
+  {id:"l5", name:"Partner offer pilot", ws:"ws_loy", brands:["SB"], status:"Not Started", priority:"Low", owner:"Dana Ortiz",
+   start:qd(-1,2,1), end:"", deps:[], valueDriver:"Top Line Growth", jira:"LY-211", budget:null,
+   description:"Trial a shared offer with a neighborhood partner business at a few taco locations."}, // approved but no end date, so it can't be placed on the Flight Plan: Data check
 
   /* Restaurant Operations */
   {id:"o1", name:"Kitchen display system rollout", ws:"ws_ops", brands:["BR","SB"], status:"Blocked", priority:"High", owner:"Marcus Hill",
@@ -170,7 +174,7 @@ var SEED = [
    start:qd(1,1,1), end:qd(2,0,28), deps:["a3"], valueDriver:"Profitability", jira:"DP-418", budget:null,
    description:"Store and area managers see sales by hour against forecast, refreshed through the day."}, // depends on a Deferred initiative and has a start date
   {id:"a3", name:"Real-time sales streaming", ws:"ws_data", brands:["ALL"], status:"Deferred", priority:"Medium", owner:"Dana Ortiz",
-   start:"", end:"", deps:[], valueDriver:"Profitability", jira:"DP-420", budget:null,
+   start:qd(-1,1,1), end:"", deps:[], valueDriver:"Profitability", jira:"DP-420", budget:null,
    description:"Stream POS transactions to the data platform within minutes instead of the overnight batch."},
   {id:"a4", name:"Forecasting model refresh", ws:"ws_data", brands:["ALL"], status:"Complete", priority:"Medium", owner:"Alex Rivera",
    start:qd(0,1,1), end:qd(1,0,20), deps:[], valueDriver:"Profitability", jira:"DP-409", budget:85000,
@@ -189,3 +193,23 @@ var SEED_COMMENTS = {
     { who:"Chris Walker", when:"Sep 4", body:"Does this still make the holiday season for the pilot markets?" }
   ]
 };
+
+
+// Approval: every initiative has an approval month ("YYYY-MM"), tentative until a PMO approves it,
+// then locked. Kept as a map of qm(quarterOffset, monthInQuarter) values so the examples stay
+// relative to the current quarter, like qd(). The Approvals board has five columns (earlier, this
+// month, next month, the month after, later), so the seed covers each. Everything before the current
+// month is approved; this month and later is tentative, to be approved from the initiative panel.
+function qm(quarterOffset, monthInQuarter){ return qd(quarterOffset, monthInQuarter, 1).slice(0, 7); }
+var SEED_APPROVAL = {
+  d1: [true, qm(-2,0)],  d2: [true, qm(-1,1)],  d3: [true, qm(-2,1)],  d4: [false, qm(0,0)],  d5: [false, qm(2,0)],
+  l1: [true, qm(-1,0)],  l2: [true, qm(-1,0)],  l3: [true, qm(-1,2)],  l4: [true, qm(-1,0)],  l5: [true, qm(-1,2)],
+  o1: [true, qm(-1,1)],  o2: [false, qm(0,2)],  o3: [false, qm(0,1)],  o4: [false, qm(0,2)],  o5: [true, qm(-4,1)],
+  m1: [true, qm(-4,0)],  m2: [true, qm(-1,1)],  m3: [false, qm(0,2)],  m4: [false, qm(0,0)],
+  a1: [true, qm(-1,0)],  a2: [false, qm(1,0)],  a3: [false, qm(1,2)],  a4: [false, qm(0,1)],  a5: [false, qm(3,0)]
+};
+SEED.forEach(function(it){
+  var a = SEED_APPROVAL[it.id];
+  it.approved = a[0];
+  it.approvalMonth = a[1];
+});

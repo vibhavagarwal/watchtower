@@ -60,6 +60,10 @@
       try {
         var parsed = JSON.parse(raw);
         state.items = parsed.items || SEED.map(cloneItem);
+        // Saved data from before approvals: tentative, in the month the initiative ends (or this month).
+        state.items.forEach(function(it){
+          if (!it.approvalMonth) { it.approved = false; it.approvalMonth = it.end ? it.end.slice(0, 7) : monthKey(new Date()); }
+        });
         state.workstreams = parsed.workstreams || cloneWS();
         state.comments = parsed.comments || cloneComments();
         state.timelineHistoryQuarters = parsed.timelineHistoryQuarters != null ? parsed.timelineHistoryQuarters : DEFAULT_HISTORY_QUARTERS;
@@ -177,12 +181,18 @@
   }
   function todayQuarterIndex(){ return quarterIndex(new Date()); }
   function hasDates(it){ return !!(it.start && it.end); }
+  // Backlog is for plans nobody has committed to or started: Deferred (approved or not), or
+  // Discovery / Not Started that isn't approved yet. Backlog never shows on the Flight Plan.
+  function isBacklog(it){
+    return it.status === "Deferred" || (!it.approved && (it.status === "Discovery" || it.status === "Not Started"));
+  }
+  function onFlightPlan(it){ return hasDates(it) && !isBacklog(it); }
 
   // The board bucket, derived from status and end date only. Complete initiatives
   // stay in Now for their quarter, move to Last quarter for one quarter, then
   // leave the board (null).
   function computeBucket(item){
-    if (!item.end) return "Backlog";
+    if (isBacklog(item) || !item.end) return "Backlog";
     var endQ = quarterIndex(new Date(item.end));
     var nowQ = todayQuarterIndex();
     if (item.status === "Complete") {
@@ -202,12 +212,19 @@
   function requiresDates(status){
     return DATES_REQUIRED_FROM.indexOf(status) !== -1;
   }
+  // Both dates are needed once work has started or the initiative is approved; until then only a
+  // tentative start date is. Deferred and Cancelled never need an end date.
+  function needsDates(it){
+    return it.status !== "Deferred" && it.status !== "Cancelled" && (requiresDates(it.status) || !!it.approved);
+  }
 
   function dateIssues(item){
     var issues = [];
     var hasStart = !!item.start, hasEnd = !!item.end;
-    if (requiresDates(item.status) && (!hasStart || !hasEnd)) {
-      issues.push("Status is \"" + item.status + "\" but " + (!hasStart && !hasEnd ? "has no start or end date" : !hasStart ? "has no start date" : "has no end date") + ".");
+    if (needsDates(item) && (!hasStart || !hasEnd)) {
+      issues.push((requiresDates(item.status) ? "Status is \"" + item.status + "\"" : "Approved") + " but " + (!hasStart && !hasEnd ? "has no start or end date" : !hasStart ? "has no start date" : "has no end date") + ".");
+    } else if (!hasStart && item.status !== "Cancelled") {
+      issues.push("No start date: every initiative needs a tentative start date.");
     }
     if (hasStart && hasEnd && item.end < item.start) {
       issues.push("End date is before the start date.");
@@ -254,6 +271,7 @@
   function initiativeIssues(item){
     if (item.status === "Cancelled") return [];
     var issues = dateIssues(item);
+    if (!item.approved && requiresDates(item.status)) issues.push("Work has started (\"" + item.status + "\") but the initiative isn't approved yet. It still needs PMO approval.");
     if (!item.brands.length) issues.push("No brand yet — pick specific brands, or All brands if it's portfolio-wide.");
     return issues.concat(dependencyIssues(item));
   }
@@ -280,6 +298,7 @@
         updateFilterButtonLabel(ddId, mapKey);
         renderGantt();
         renderBoard();
+        renderApprovals();
       };
       wrap.appendChild(row);
     });
@@ -341,6 +360,7 @@
       saveState();
       renderGantt();
       renderBoard();
+      renderApprovals();
     };
   }
 
@@ -382,6 +402,7 @@
     searchQuery = e.target.value;
     renderGantt();
     renderBoard();
+    renderApprovals();
   };
   document.getElementById("clearFilters").onclick = function(){
     state.filters = { ws: {}, brand: {}, owner: {}, status: {}, valueDriver: {} };
@@ -392,6 +413,7 @@
     renderFiltersUI();
     renderGantt();
     renderBoard();
+    renderApprovals();
   };
 
   /* ---------------- Shared bits of initiative markup ---------------- */
@@ -475,10 +497,10 @@
       grid.appendChild(h);
     });
 
-    // Only initiatives with both dates can be drawn; Deferred ones never have dates.
+    // Only initiatives with both dates that aren't in Backlog are drawn.
     // Complete initiatives entirely outside the timeline range drop off the Flight Plan
     // altogether; other out-of-range ones keep their row with an edge arrow instead of a bar.
-    var items = visibleItems().filter(hasDates).filter(function(it){
+    var items = visibleItems().filter(onFlightPlan).filter(function(it){
       return !(it.status === "Complete" && outsideRange(it));
     });
     var anyRows = false;
@@ -671,9 +693,11 @@
   }
   // The card's status line says the status in words, so the colour edge isn't the only signal.
   function cardStatusLine(it){
+    // A Backlog initiative shows its tentative start; it isn't flagged for dates that have passed.
+    if (isBacklog(it)) return it.status + (it.start ? ", tentative start " + dueDateText(it.start) : ', <b class="od">no start date</b>');
     if (!it.end) {
-      // A Backlog initiative has no dates by definition; one that needs dates gets flagged.
-      if (!requiresDates(it.status)) return it.status;
+      // Without an end date it can't be placed; one that needs dates gets flagged.
+      if (!needsDates(it)) return it.status;
       return it.status + ', <b class="od">' + (it.start ? "no end date" : "no dates") + '</b>';
     }
     if (it.status === "Complete") {
@@ -706,7 +730,7 @@
       {key:"Now", desc:"End date falls in " + quarterLabelFromDate(now) + ", or it's overdue. Includes initiatives completed this quarter."},
       {key:"Next", desc:"End date falls in " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 3)) + "."},
       {key:"Later", desc:"End date falls in " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 6)) + " or later — prioritized or already in motion."},
-      {key:"Backlog", desc:"No dates. Only valid for Discovery, Not Started or Deferred."}
+      {key:"Backlog", desc:"Not approved and not started (Discovery or Not Started), or Deferred. Never on the Flight Plan."}
     ];
     var items = visibleItems();
 
@@ -775,6 +799,212 @@
     });
   }
 
+  /* ---------------- Approvals ---------------- */
+  // Every initiative has an approval month, tentative until a PMO approves it. Approving locks both
+  // the status and the month; only an Admin can unlock (back to tentative, with a month chosen).
+  var MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function monthKey(d){ var m = d.getMonth() + 1; return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m; }
+  function addMonthKey(k, n){ var a = k.split("-"); return monthKey(new Date(parseInt(a[0], 10), parseInt(a[1], 10) - 1 + n, 1)); }
+  function monthLabel(k){ var a = k.split("-"); return MONTH_NAMES[parseInt(a[1], 10) - 1] + " " + a[0]; }
+  function monthShort(k){ var a = k.split("-"); return MONTH_NAMES[parseInt(a[1], 10) - 1].slice(0, 3) + " " + a[0]; }
+  // A month dropdown: six months back to three years ahead, plus the current value if it falls outside.
+  function monthSelectHtml(id, value){
+    var cur = monthKey(new Date()), keys = [];
+    for (var i = -6; i <= 36; i++) keys.push(addMonthKey(cur, i));
+    if (value && keys.indexOf(value) === -1) { keys.push(value); keys.sort(); }
+    return '<select id="' + id + '">' + (value ? '' : '<option value="" selected disabled>Choose a month…</option>') +
+      keys.map(function(k){ return '<option value="' + k + '"' + (k === value ? " selected" : "") + '>' + monthLabel(k) + '</option>'; }).join("") + '</select>';
+  }
+
+  // Earlier, this month, next month, the month after, and Later; each month column holds one month.
+  function approvalColumns(){
+    var cur = monthKey(new Date()), cols = [
+      { key: "earlier", title: "Earlier", single: false, desc: "Approval months before " + monthLabel(cur) + ".", has: function(k){ return k < cur; } }
+    ];
+    [0, 1, 2].forEach(function(n){
+      var k = addMonthKey(cur, n);
+      cols.push({ key: k, title: monthLabel(k), single: true, month: k, current: n === 0, desc: n === 0 ? "This month." : "", has: function(x){ return x === k; } });
+    });
+    var last = addMonthKey(cur, 2);
+    cols.push({ key: "later", title: "Later", single: false, desc: "Approval months after " + monthLabel(last) + ".", has: function(k){ return k > last; } });
+    return cols;
+  }
+
+  function approvalCardHtml(it, showMonth){
+    var ws = wsById(it.ws);
+    var drag = isPm() && !it.approved;
+    return '<div class="card-item bcard st-' + it.status.toLowerCase().replace(/\s+/g, "-") + (it.status === "Cancelled" ? " cancelled" : "") + (it.approved ? " approved" : "") +
+        '" data-id="' + escapeAttr(it.id) + '" data-search="' + escapeAttr((it.name + " " + monthLabel(it.approvalMonth) + " " + monthShort(it.approvalMonth) + " " + it.approvalMonth).toLowerCase()) + '"' + (drag ? ' draggable="true"' : '') + '>' +
+      '<div class="title-row"><div class="title">' + (it.approved ? '<span class="lock" title="Approved and locked" aria-label="Approved and locked">🔒</span> ' : '') + escapeHtml(it.name) + '</div>' +
+        '<div class="card-brands">' + brandBadgesHtml(it) + '</div></div>' +
+      '<div class="b-status">' + escapeHtml(ws ? ws.name : "") + (showMonth ? ' · ' + monthShort(it.approvalMonth) : '') + '</div>' +
+      '<div class="b-meta">' + priorityHtml(it.priority) + '<span class="owner">' + ownerIconHtml(it.owner) + escapeHtml(shortName(it.owner)) + '</span></div>' +
+    '</div>';
+  }
+
+  // The Later column can hold a lot, so it has its own search by initiative name or month. It hides
+  // cards in place rather than redrawing, so typing keeps focus; the count shows how many match.
+  var laterQuery = "";
+  function applyLaterSearch(col){
+    var q = laterQuery.trim().toLowerCase(), shown = 0;
+    Array.prototype.forEach.call(col.querySelectorAll(".card-item"), function(card){
+      var show = !q || card.getAttribute("data-search").indexOf(q) !== -1;
+      card.style.display = show ? "" : "none";
+      if (show) shown++;
+    });
+    Array.prototype.forEach.call(col.querySelectorAll(".ws-grp"), function(g){
+      var n = Array.prototype.filter.call(g.querySelectorAll(".card-item"), function(c){ return c.style.display !== "none"; }).length;
+      g.style.display = n ? "" : "none";
+      g.querySelector(".wn").textContent = n;
+    });
+    col.querySelector(".count").textContent = q ? shown + " of " + col.querySelectorAll(".card-item").length : col.querySelectorAll(".card-item").length;
+    var empty = col.querySelector(".col-none");
+    if (q && !shown && col.querySelectorAll(".card-item").length) {
+      if (!empty) { empty = document.createElement("div"); empty.className = "col-empty col-none"; empty.textContent = "No match."; col.querySelector(".col-body").appendChild(empty); }
+    } else if (empty) empty.remove();
+  }
+
+  function renderApprovals(){
+    var wrap = document.getElementById("approvalsGrid");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var items = visibleItems();
+    approvalColumns().forEach(function(c){
+      var colItems = sortItems(items.filter(function(it){ return c.has(it.approvalMonth); }), state.sort);
+      if (!c.single) colItems.sort(function(a, b){ return a.approvalMonth < b.approvalMonth ? -1 : a.approvalMonth > b.approvalMonth ? 1 : 0; });
+      var tentative = colItems.filter(function(it){ return !it.approved; });
+      var col = document.createElement("div");
+      col.className = "col" + (c.current ? " col-now" : "");
+      col.setAttribute("data-col", c.key);
+      var head = document.createElement("div");
+      head.className = "col-head";
+      head.innerHTML = "<h3>" + escapeHtml(c.title) + "</h3>" +
+        (c.desc ? '<span class="info" tabindex="0" role="img" title="' + escapeAttr(c.desc) + '" aria-label="' + escapeAttr(c.desc) + '">i</span>' : "") +
+        "<span class='count'>" + colItems.length + "</span>";
+      col.appendChild(head);
+      if (c.key === "later") {
+        var bar = document.createElement("div");
+        bar.className = "col-action";
+        bar.innerHTML = '<input type="search" class="col-search" placeholder="Search name or month…" aria-label="Search the Later column by initiative name or month" value="' + escapeAttr(laterQuery) + '">';
+        bar.querySelector("input").oninput = function(e){ laterQuery = e.target.value; applyLaterSearch(col); };
+        col.appendChild(bar);
+      }
+      var body = document.createElement("div");
+      body.className = "col-body";
+      if (!colItems.length) body.innerHTML = '<div class="col-empty">Nothing here right now.</div>';
+      [{ label: "Approved", list: colItems.filter(function(it){ return it.approved; }) }, { label: "Tentative", list: tentative }].forEach(function(g){
+        if (!g.list.length) return;
+        var grp = document.createElement("div");
+        grp.className = "ws-grp";
+        grp.innerHTML = '<div class="ws-head"><span>' + g.label + '</span><span class="wn">' + g.list.length + '</span></div><div class="cards">' + g.list.map(function(it){ return approvalCardHtml(it, !c.single); }).join("") + '</div>';
+        Array.prototype.forEach.call(grp.querySelectorAll(".card-item"), function(card, idx){
+          card.onclick = function(){ openDetail(g.list[idx].id); };
+          card.ondragstart = function(e){ e.dataTransfer.setData("text/plain", g.list[idx].id); e.dataTransfer.effectAllowed = "move"; card.classList.add("dragging"); };
+          card.ondragend = function(){ card.classList.remove("dragging"); };
+        });
+        body.appendChild(grp);
+      });
+      col.appendChild(body);
+      if (isPm()) {
+        col.ondragover = function(e){ e.preventDefault(); col.classList.add("drop-on"); };
+        col.ondragleave = function(e){ if (!col.contains(e.relatedTarget)) col.classList.remove("drop-on"); };
+        col.ondrop = function(e){
+          e.preventDefault();
+          col.classList.remove("drop-on");
+          var it = itemById(e.dataTransfer.getData("text/plain"));
+          if (!it || it.approved) return;
+          if (c.single) { if (it.approvalMonth !== c.month) setApprovalMonth(it, c.month); }
+          else openMoveModal(it);
+        };
+      }
+      wrap.appendChild(col);
+      if (c.key === "later") applyLaterSearch(col);
+    });
+  }
+
+  function refreshAfterApproval(){
+    saveState();
+    renderAll();
+    if (panelState.id && document.getElementById("overlay").classList.contains("open")) renderDetailPanel();
+  }
+  function setApprovalMonth(it, month){
+    it.approvalMonth = month;
+    refreshAfterApproval();
+    showToast("Moved to " + monthLabel(month));
+  }
+
+  // Dropping a card on Earlier or Later doesn't say which month, so ask.
+  function openMoveModal(it){
+    var body = document.getElementById("modalBody");
+    body.innerHTML =
+      '<h2>Move to which month?</h2>' +
+      '<p class="sub">' + escapeHtml(it.name) + ' is tentative, so its approval month can still change.</p>' +
+      '<div class="form-row"><label>Tentative approval month</label>' + monthSelectHtml("mv_month", "") + '</div>' +
+      '<div class="modal-actions"><button class="btn" id="mvCancel">Cancel</button><button class="btn btn-primary" id="mvSave">Move</button></div>';
+    document.getElementById("mvCancel").onclick = closeModal;
+    document.getElementById("mvSave").onclick = function(){
+      var m = document.getElementById("mv_month").value;
+      if (!m) { showToast("Choose a month first"); return; }
+      closeModal();
+      setApprovalMonth(it, m);
+    };
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+
+  // The confirmation screen: the tentative month and dates are prefilled and the PMO can change
+  // them. Confirming locks the status and the month. The end date is required, so an approved
+  // initiative always lands on the Flight Plan.
+  function openApproveModal(it){
+    var body = document.getElementById("modalBody");
+    var ws = wsById(it.ws);
+    body.innerHTML =
+      '<h2>Approve initiative</h2>' +
+      '<p class="sub"><b>' + escapeHtml(it.name) + '</b>' + (ws ? ' · ' + escapeHtml(ws.name) : '') + '. Approving commits it. Once confirmed, the approved status and the approval month are locked; only an Admin can unlock.</p>' +
+      '<div class="form-row"><label>Approval month</label>' + monthSelectHtml("ap_month", it.approvalMonth) + '</div>' +
+      '<div class="form-grid2">' +
+        '<div class="form-row"><label>Start date</label><input type="date" id="ap_start" value="' + escapeAttr(it.start || "") + '"></div>' +
+        '<div class="form-row"><label>End date (required)</label><input type="date" id="ap_end" value="' + escapeAttr(it.end || "") + '"></div>' +
+      '</div>' +
+      '<div class="modal-actions"><button class="btn" id="apCancel">Cancel</button><button class="btn btn-primary" id="apSave">Approve and lock</button></div>';
+    document.getElementById("apCancel").onclick = closeModal;
+    document.getElementById("apSave").onclick = function(){
+      var m = document.getElementById("ap_month").value;
+      var start = document.getElementById("ap_start").value, end = document.getElementById("ap_end").value;
+      if (!m) { showToast("Choose the approval month"); return; }
+      if (!start || !end) { showToast("Approval needs both a start and an end date"); return; }
+      if (end < start) { showToast("End date can't be before start date"); return; }
+      it.approved = true;
+      it.approvalMonth = m;
+      it.start = start;
+      it.end = end;
+      closeModal();
+      refreshAfterApproval();
+      showToast("Approved for " + monthLabel(m));
+    };
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+
+  // Admin only. Back to tentative, with a month chosen at the same time.
+  function openUnlockModal(it){
+    var body = document.getElementById("modalBody");
+    body.innerHTML =
+      '<h2>Unlock approval</h2>' +
+      '<p class="sub">' + escapeHtml(it.name) + ' goes back to tentative and can be edited again. Set its tentative approval month.</p>' +
+      '<div class="form-row"><label>Tentative approval month</label>' + monthSelectHtml("ul_month", it.approvalMonth) + '</div>' +
+      '<div class="modal-actions"><button class="btn" id="ulCancel">Cancel</button><button class="btn btn-danger" id="ulSave">Unlock</button></div>';
+    document.getElementById("ulCancel").onclick = closeModal;
+    document.getElementById("ulSave").onclick = function(){
+      var m = document.getElementById("ul_month").value;
+      if (!m) { showToast("Choose a tentative approval month"); return; }
+      it.approved = false;
+      it.approvalMonth = m;
+      closeModal();
+      refreshAfterApproval();
+      showToast("Unlocked: tentative for " + monthLabel(m));
+    };
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+
   /* ---------------- Detail panel ---------------- */
   var panelState = { id: null, editing: false };
 
@@ -841,6 +1071,11 @@
           field("End", formatDate(it.end)) +
           field("Value driver", it.valueDriver || "—") +
           field("Budget / investment", formatBudget(it.budget)) +
+          '<div class="full"><div class="field-label">Approval</div><div class="field-val">' +
+            (it.approved ? '🔒 Approved for ' : 'Tentative for ') + escapeHtml(monthLabel(it.approvalMonth)) +
+            (isPmo() && !it.approved ? ' <button class="btn btn-sm btn-primary" id="approveBtn">Approve…</button>' : '') +
+            (isAdmin() && it.approved ? ' <button class="btn btn-sm" id="unlockBtn">Unlock…</button>' : '') +
+          '</div></div>' +
           '<div class="full"><div class="field-label">Jira reference</div>' + jiraHtml + '</div>' +
         '</div>' +
         '<div class="section-h">Dependencies</div>' +
@@ -852,6 +1087,8 @@
         panelState.editing = true;
         renderDetailPanel();
       };
+      if (document.getElementById("approveBtn")) document.getElementById("approveBtn").onclick = function(){ openApproveModal(it); };
+      if (document.getElementById("unlockBtn")) document.getElementById("unlockBtn").onclick = function(){ openUnlockModal(it); };
       if (isAdmin()) document.getElementById("deleteBtn").onclick = function(){ deleteInitiative(it); };
       Array.prototype.forEach.call(panel.querySelectorAll("[data-goto]"), function(btn){
         btn.onclick = function(){ openDetail(btn.getAttribute("data-goto")); };
@@ -880,7 +1117,10 @@
           priorityField("e_priority", it.priority) +
           '<div class="form-row"><label>Value driver</label><select id="e_valuedriver">' + vdOpts + '</select></div>' +
           budgetField("e_budget", it.budget) +
-          '<div class="form-row"><label>Start date</label><input type="date" id="e_start" value="' + (it.start || "") + '"></div>' +
+          (it.approved
+            ? '<div class="form-row"><label>Approval month</label><div class="locked-val">🔒 Approved for ' + escapeHtml(monthLabel(it.approvalMonth)) + ' (locked)</div></div>'
+            : '<div class="form-row"><label>Tentative approval month</label>' + monthSelectHtml("e_approval", it.approvalMonth) + '</div>') +
+          '<div class="form-row"><label>Start date' + (it.approved ? '' : ' (tentative until approved)') + '</label><input type="date" id="e_start" value="' + (it.start || "") + '"></div>' +
           '<div class="form-row"><label>End date</label><input type="date" id="e_end" value="' + (it.end || "") + '"></div>' +
           '<div class="form-row full" style="grid-column:1/-1"><label>Jira reference</label><input type="text" id="e_jira" value="' + escapeAttr(it.jira || "") + '" placeholder="e.g. DO-142"></div>' +
         '</div>' +
@@ -894,7 +1134,6 @@
       document.getElementById("closePanel").onclick = closeDetail;
       bindWordCounter("e_desc");
       bindBrandField(panel);
-      bindDeferredDates("e");
       document.getElementById("cancelEdit").onclick = function(){
         panelState.editing = false;
         renderDetailPanel();
@@ -904,13 +1143,16 @@
         var name = document.getElementById("e_name").value.trim();
         if (!name) { showToast("Give the initiative a name first"); return; }
         var newStatus = document.getElementById("e_status").value;
-        var start = newStatus === "Deferred" ? "" : document.getElementById("e_start").value;
-        var end = newStatus === "Deferred" ? "" : document.getElementById("e_end").value;
+        var start = document.getElementById("e_start").value;
+        var end = document.getElementById("e_end").value;
+        if (!start) { showToast("Add a start date; a tentative one is fine until it's approved"); return; }
         if (start && end && end < start) { showToast("End date can't be before start date"); return; }
         var description = document.getElementById("e_desc").value.trim();
         if (wordCount(description) > DESCRIPTION_MAX_WORDS) { showToast("Description is over " + DESCRIPTION_MAX_WORDS + " words — trim it first"); return; }
         var budget = parseBudget(document.getElementById("e_budget").value);
         if (budget === undefined) { showToast("Budget should be a whole-dollar amount, like 250000"); return; }
+        var approvalMonth = it.approved ? it.approvalMonth : document.getElementById("e_approval").value;
+        if (!approvalMonth) { showToast("Choose an approval month"); return; }
         var deps = Array.prototype.slice.call(document.getElementById("e_deps").selectedOptions).map(function(o){ return o.value; });
 
         it.name = name;
@@ -926,14 +1168,15 @@
         it.end = end;
         it.jira = document.getElementById("e_jira").value.trim();
         it.deps = deps;
+        if (!it.approved) it.approvalMonth = approvalMonth;
 
         saveState();
         renderFiltersUI();
         renderAll();
         panelState.editing = false;
         renderDetailPanel();
-        if (requiresDates(newStatus) && (!start || !end)) {
-          showToast("Saved — but \"" + newStatus + "\" initiatives need dates. See Data check.");
+        if (needsDates({ status: newStatus, approved: it.approved }) && !end) {
+          showToast("Saved — but this initiative needs an end date. See Data check.");
         } else {
           showToast("Initiative updated");
         }
@@ -974,7 +1217,8 @@
   }
 
   function roleNote(){
-    if (isAdmin()) return "You're viewing as an Admin: everything a PM can do, plus deleting initiatives and comments.";
+    if (isAdmin()) return "You're viewing as an Admin: everything a PM can do, plus deleting initiatives and comments and unlocking approvals.";
+    if (isPmo()) return "You're viewing as a PMO: everything a PM can do, plus approving initiatives.";
     if (isPm()) return "You're viewing as a PM. Stakeholders see this panel read-only, with comments.";
     return "You're viewing as a stakeholder: read-only, but you can comment. Only PMs can edit.";
   }
@@ -1036,31 +1280,6 @@
   }
   function selectedBrands(root){
     return Array.prototype.slice.call(root.querySelectorAll(".brand-check-grid input:checked")).map(function(c){ return c.value; });
-  }
-  // Choosing Deferred clears the dates, after a confirmation if any are set.
-  function bindDeferredDates(prefix){
-    var sel = document.getElementById(prefix + "_status");
-    var startEl = document.getElementById(prefix + "_start");
-    var endEl = document.getElementById(prefix + "_end");
-    var previous = sel.value;
-    function sync(){
-      var deferred = sel.value === "Deferred";
-      startEl.disabled = deferred;
-      endEl.disabled = deferred;
-    }
-    sel.onchange = function(){
-      if (sel.value === "Deferred" && (startEl.value || endEl.value)) {
-        if (!confirm("Deferring clears this initiative's start and end dates. Continue?")) {
-          sel.value = previous;
-          return;
-        }
-        startEl.value = "";
-        endEl.value = "";
-      }
-      previous = sel.value;
-      sync();
-    };
-    sync();
   }
   function addWorkstreamFromForm(prefix){
     var input = document.getElementById(prefix + "_newws");
@@ -1132,7 +1351,8 @@
         priorityField("f_priority", "Medium") +
         '<div class="form-row"><label>Value driver</label><select id="f_valuedriver">' + vdOpts + '</select></div>' +
         budgetField("f_budget", null) +
-        '<div class="form-row"><label>Start date</label><input type="date" id="f_start"></div>' +
+        '<div class="form-row"><label>Tentative approval month</label>' + monthSelectHtml("f_approval", "") + '</div>' +
+        '<div class="form-row"><label>Start date (tentative until approved)</label><input type="date" id="f_start"></div>' +
         '<div class="form-row"><label>End date</label><input type="date" id="f_end"></div>' +
         '<div class="form-row"><label>Jira reference (optional)</label><input type="text" id="f_jira" placeholder="e.g. DO-142"></div>' +
       '</div>' +
@@ -1145,17 +1365,19 @@
     document.getElementById("f_addws").onclick = function(){ addWorkstreamFromForm("f"); };
     bindWordCounter("f_desc");
     bindBrandField(body);
-    bindDeferredDates("f");
     document.getElementById("cancelModal").onclick = closeModal;
     document.getElementById("saveModal").onclick = function(){
       var name = document.getElementById("f_name").value.trim();
       if (!name){ showToast("Give the initiative a name first"); return; }
       var valueDriver = document.getElementById("f_valuedriver").value;
       if (!valueDriver){ showToast("Choose a value driver — there's no default"); return; }
+      var fApproval = document.getElementById("f_approval").value;
+      if (!fApproval){ showToast("Choose a tentative approval month"); return; }
       var deps = Array.prototype.slice.call(document.getElementById("f_deps").selectedOptions).map(function(o){ return o.value; });
       var fStatus = document.getElementById("f_status").value;
-      var fStart = fStatus === "Deferred" ? "" : document.getElementById("f_start").value;
-      var fEnd = fStatus === "Deferred" ? "" : document.getElementById("f_end").value;
+      var fStart = document.getElementById("f_start").value;
+      var fEnd = document.getElementById("f_end").value;
+      if (!fStart) { showToast("Add a start date; a tentative one is fine until it's approved"); return; }
       if (fStart && fEnd && fEnd < fStart) { showToast("End date can't be before start date"); return; }
       var fDesc = document.getElementById("f_desc").value.trim();
       if (wordCount(fDesc) > DESCRIPTION_MAX_WORDS) { showToast("Description is over " + DESCRIPTION_MAX_WORDS + " words — trim it first"); return; }
@@ -1175,15 +1397,17 @@
         jira: document.getElementById("f_jira").value.trim(),
         start: fStart,
         end: fEnd,
-        deps: deps
+        deps: deps,
+        approved: false,
+        approvalMonth: fApproval
       };
       state.items.push(item);
       saveState();
       closeModal();
       renderFiltersUI();
       renderAll();
-      if (requiresDates(fStatus) && (!fStart || !fEnd)) {
-        showToast("Added — but \"" + fStatus + "\" initiatives need dates. See Data check.");
+      if (needsDates({ status: fStatus, approved: false }) && !fEnd) {
+        showToast("Added — but \"" + fStatus + "\" initiatives need an end date. See Data check.");
       } else {
         showToast("Initiative added");
       }
@@ -1250,6 +1474,7 @@
         if (key === "name") renderFiltersUI();
         renderGantt();
         renderBoard();
+        renderApprovals();
         showToast(key === "name" ? "Work stream renamed" : "Work stream updated");
       };
     });
@@ -1289,21 +1514,110 @@
   }
 
   /* ---------------- How buckets work (informational) ---------------- */
-  function renderAdmin(){
-    var wrap = document.getElementById("viewAdmin");
+  /* ---------------- How it works (visible to everyone) ---------------- */
+  // One page for the buckets, statuses, the approval flow and who can do what.
+  // The diagrams are drawn here as inline SVG from the same rules the code uses, in theme colours.
+  function dgDefs(id){
+    return '<defs><marker id="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-head"/></marker></defs>';
+  }
+  function dgBox(x, y, w, h, lines, cls){
+    var t = lines.map(function(l, i){
+      return '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + (i - (lines.length - 1) / 2) * 15 + 4) + '" text-anchor="middle">' + escapeHtml(l) + '</text>';
+    }).join("");
+    return '<g class="dg-box ' + (cls || "") + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="9"/>' + t + '</g>';
+  }
+  function dgArrow(id, x1, y1, x2, y2, label, lx, ly, anchor){
+    return '<path class="dg-line" d="M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2 + '" marker-end="url(#' + id + ')"/>' +
+      (label ? '<text class="dg-label" x="' + lx + '" y="' + ly + '" text-anchor="' + (anchor || "middle") + '">' + escapeHtml(label) + '</text>' : "");
+  }
+  function howTable(head, rows){
+    return '<div class="how-scroll"><table class="how-table"><thead><tr>' + head.map(function(h){ return '<th>' + h + '</th>'; }).join("") + '</tr></thead><tbody>' +
+      rows.map(function(r){ return '<tr>' + r.map(function(c, i){ return '<' + (i === 0 ? 'th scope="row"' : 'td') + '>' + c + '</' + (i === 0 ? 'th' : 'td') + '>'; }).join("") + '</tr>'; }).join("") +
+      '</tbody></table></div>';
+  }
+
+  function renderRules(){
+    var wrap = document.getElementById("viewRules");
     var now = new Date();
-    var lastLbl = quarterLabelFromDate(addMonths(currentQuarterStart(now), -3));
-    function box(title, text){
-      return '<div class="rule-box" style="max-width:560px"><h4>' + title + '</h4><p style="font-size:12.5px;color:var(--muted);margin:0">' + text + '</p></div>';
-    }
-    wrap.innerHTML =
-      box("Last quarter — " + lastLbl, "Complete initiatives whose end date fell in the previous calendar quarter: what was just delivered. Only Complete initiatives appear here, and they leave the board after that quarter.") +
-      box("Now — " + quarterLabelFromDate(now), "The end date falls in the current calendar quarter, or has already passed without the initiative being Complete. Overdue initiatives stay in Now with an overdue flag, so they don't get lost. A Complete initiative stays in Now while its end date is in this quarter, then moves to Last quarter.") +
-      box("Next — " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 3)), "End date falls in the calendar quarter right after this one.") +
-      box("Later — " + quarterLabelFromDate(addMonths(currentQuarterStart(now), 6)) + " onward", "End date falls two or more calendar quarters out. These initiatives are still prioritized, and may already be in progress — they're just not landing soon.") +
-      box("Backlog", "No dates. Only valid while status is Discovery, Not Started or Deferred. Deferred initiatives carry a Deferred tag so they read apart from new ideas; once work moves to In Progress, it needs dates.") +
-      box("Cancelled", "Not on the board or the Flight Plan unless you tick Cancelled in the Status filter. Search still finds cancelled initiatives, and changing the status back revives one.") +
-      '<p style="font-size:12.5px;color:var(--muted);max-width:560px">This isn\'t a setting — the bucket is always computed straight from each initiative\'s status and end date, so the board can never say something different from the initiative itself. See <strong>Data check</strong> for initiatives whose data doesn\'t line up.</p>';
+    var q = function(n){ return quarterLabelFromDate(addMonths(currentQuarterStart(now), n * 3)); };
+
+    // Approval lifecycle
+    var approval =
+      '<svg viewBox="0 0 760 210" role="img" aria-label="Approval flow: a new initiative starts unapproved; a PMO approves and locks it; an Admin can unlock it back to unapproved">' + dgDefs("a2") +
+      dgBox(20, 8, 200, 36, ["New initiative"], "alt") +
+      dgArrow("a2", 120, 44, 120, 82) +
+      dgBox(20, 84, 200, 96, ["Unapproved", "Tentative approval month", "Editable by PMs"], "warn") +
+      dgBox(540, 84, 200, 96, ["Approved", "Month and status locked", "Read-only for everyone"], "good") +
+      dgArrow("a2", 220, 112, 538, 112, "PMO approves", 380, 100) +
+      '<text class="dg-label" x="380" y="127" text-anchor="middle">confirms month, start and end date</text>' +
+      dgArrow("a2", 538, 152, 222, 152, "Admin unlocks", 380, 170) +
+      '<text class="dg-label" x="380" y="185" text-anchor="middle">and sets a tentative month</text>' +
+      '</svg>';
+
+    // Approvals board columns
+    var cur = monthKey(now);
+    var board =
+      '<svg viewBox="0 0 760 112" role="img" aria-label="The five Approvals board columns, with the current month wider">' + dgDefs("a3") +
+      dgBox(10, 10, 120, 70, ["Earlier", "before " + MONTH_NAMES[parseInt(cur.split("-")[1], 10) - 1]], "alt") +
+      dgBox(140, 10, 190, 70, ["This month", monthLabel(cur)], "good") +
+      dgBox(340, 10, 120, 70, ["Next month", monthLabel(addMonthKey(cur, 1)).split(" ")[0]], "alt") +
+      dgBox(470, 10, 140, 70, ["The month after", monthLabel(addMonthKey(cur, 2)).split(" ")[0]], "alt") +
+      dgBox(620, 10, 130, 70, ["Later", "everything after"], "alt") +
+      '<text class="dg-label" x="380" y="104" text-anchor="middle">Within a column: Approved above Tentative. Drag a tentative card to change its month.</text>' +
+      '</svg>';
+
+    var tick = '<span class="yes">✓</span>', dash = '<span class="no">–</span>';
+
+    wrap.innerHTML = '<div class="how">' +
+      '<section class="how-sec"><h3>Buckets on the Now / Next / Later board</h3>' +
+        '<p>Always computed from the end date, never set by hand, so the board can\'t disagree with the initiative.</p>' +
+        howTable(["Bucket", "Which initiatives"], [
+          ["Last quarter · " + q(-1), "Complete, with an end date in the previous quarter. They leave the board after that."],
+          ["Now · " + q(0), "End date this quarter, or past and not Complete (shown as overdue). Complete ones stay here for the quarter."],
+          ["Next · " + q(1), "End date next quarter."],
+          ["Later · " + q(2) + " on", "End date two or more quarters out."],
+          ["Backlog", "Deferred, or Discovery / Not Started and not yet approved. Cards show the tentative start date."]
+        ]) +
+      '</section>' +
+      '<section class="how-sec"><h3>Statuses and the dates they need</h3>' +
+        '<p>Every initiative has a start date, tentative until approved. The end date becomes required once work starts or the initiative is approved.</p>' +
+        howTable(["Status", "Dates needed", "Where it shows"], [
+          ["Discovery", "Start; end optional", "Backlog until approved, then the Flight Plan"],
+          ["Not Started", "Start; end optional", "Backlog until approved, then the Flight Plan. A start date that has passed is flagged."],
+          ["In Progress", "Start and end", "Flight Plan and a bucket, approved or not. Approval is still needed and is flagged in Data check."],
+          ["Blocked", "Start and end", "Flight Plan and a bucket, outlined in red"],
+          ["Complete", "Start and end", "Flight Plan; Now for its quarter, then Last quarter, then off the board"],
+          ["Deferred", "Start; end optional", "Always Backlog. Past dates are fine and never flagged."],
+          ["Cancelled", "Not needed", "Hidden unless the Status filter includes it. Changing the status revives it."]
+        ]) +
+      '</section>' +
+      '<section class="how-sec"><h3>Approval</h3>' +
+        '<p>Every initiative has an approval month, tentative until a PMO approves it. Work can start before approval, but it still needs approving. The approve screen shows the month, start date and end date, prefilled and editable; confirming locks the status and the month.</p>' + approval +
+      '</section>' +
+      '<section class="how-sec"><h3>The Approvals board</h3>' +
+        '<p>Initiatives by approval month, in a window that moves with the calendar.</p>' + board +
+      '</section>' +
+      '<section class="how-sec"><h3>Who can do what</h3>' +
+        howTable(["", "Stakeholder", "PM", "PMO", "Admin"], [
+          ["View the boards and comment", tick, tick, tick, tick],
+          ["Edit initiatives, including a tentative approval month", dash, tick, tick, tick],
+          ["Approve and lock an initiative", dash, dash, tick, dash],
+          ["Unlock an approved initiative", dash, dash, dash, tick],
+          ["See Work streams and Data check", dash, tick, tick, tick],
+          ["Delete initiatives and comments, merge or remove work streams", dash, dash, dash, tick]
+        ]) +
+      '</section>' +
+      '<section class="how-sec"><h3>What Data check flags</h3>' +
+        '<ul class="how-list">' +
+          '<li>A start date missing, or an end date missing where one is required.</li>' +
+          '<li>An end date before the start date, or a past end date that isn\'t Complete (overdue).</li>' +
+          '<li>Not Started with a start date that has passed, In Progress that starts in the future, or Complete with a future end date.</li>' +
+          '<li>Work that has started but isn\'t approved yet.</li>' +
+          '<li>A dependency that was cancelled, deferred or clashes in timing, a blank brand, or a work stream missing a lead.</li>' +
+        '</ul>' +
+        '<p>An entry clears only when the data is fixed. Cancelled initiatives never appear.</p>' +
+      '</section>' +
+    '</div>';
   }
 
   /* ---------------- Data check (visible to everyone) ---------------- */
@@ -1436,12 +1750,12 @@
   }
   function exportCsv(wsIds){
     var rows = exportItems(wsIds);
-    var header = ["Work Stream","Initiative","Description","Brand","Status","Start Date","End Date","PM Owner","Priority","Value Driver","Budget (USD)","Jira Reference","Dependencies"];
+    var header = ["Work Stream","Initiative","Description","Brand","Status","Start Date","End Date","PM Owner","Priority","Value Driver","Budget (USD)","Jira Reference","Dependencies","Approval Month","Approved"];
     var lines = [header.map(csvCell).join(",")];
     rows.forEach(function(it){
       var ws = wsById(it.ws);
       var depNames = it.deps.map(function(id){ var d = itemById(id); return d ? d.name : id; }).join("; ");
-      lines.push([ws ? ws.name : "", it.name, it.description || "", brandNames(it), it.status, it.start, it.end, it.owner, it.priority, it.valueDriver || "", it.budget != null ? it.budget : "", it.jira || "", depNames].map(csvCell).join(","));
+      lines.push([ws ? ws.name : "", it.name, it.description || "", brandNames(it), it.status, it.start, it.end, it.owner, it.priority, it.valueDriver || "", it.budget != null ? it.budget : "", it.jira || "", depNames, it.approvalMonth, it.approved ? "Yes" : "No"].map(csvCell).join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     downloadBlob(blob, "watch-tower-export-" + localIsoDate(new Date()) + ".csv");
@@ -1495,7 +1809,7 @@
     var rows = state.workstreams.filter(function(w){ return wsIds.indexOf(w.id) !== -1; });
     // Same rule as the on-screen Flight Plan: Complete initiatives entirely outside the
     // timeline range are left out; other out-of-range ones get an edge arrow, not a bar.
-    var inScope = exportItems(wsIds).filter(hasDates).filter(function(it){
+    var inScope = exportItems(wsIds).filter(onFlightPlan).filter(function(it){
       return !(it.status === "Complete" && outsideRange(it));
     });
     var itemsByWs = {};
@@ -1633,7 +1947,7 @@
     return pdfLibsPromise;
   }
 
-  var SNAPSHOT_TARGET = { gantt: "viewGantt", board: "viewBoard", workstreams: "viewWorkstreams", datacheck: "viewDatacheck", admin: "viewAdmin" };
+  var SNAPSHOT_TARGET = { gantt: "viewGantt", board: "viewBoard", approvals: "viewApprovals", workstreams: "viewWorkstreams", datacheck: "viewDatacheck", rules: "viewRules" };
 
   function localIsoDate(d){
     var m = d.getMonth() + 1, day = d.getDate();
@@ -1717,30 +2031,31 @@
   var VIEW_META = {
     gantt: { title: "Flight Plan", desc: "Initiatives by start and end date, grouped by work stream." },
     board: { title: "Now / Next / Later", desc: "Initiatives grouped by when they end." },
+    approvals: { title: "Approvals", desc: "Initiatives by approval month. Tentative until a PMO approves them, then locked." },
     workstreams: { title: "Work streams", desc: "Every work stream with its three leads. Any PM can add one without approval." },
     datacheck: { title: "Data check", desc: "Initiatives and work streams whose data doesn't add up." },
-    admin: { title: "How buckets work", desc: "The board's buckets are always computed, never a separate setting." }
+    rules: { title: "How it works", desc: "Buckets, statuses, approval and who can do what." }
   };
 
   function setView(view){
     state.view = view;
     Array.prototype.forEach.call(document.querySelectorAll(".nav-btn"), function(btn){
-      btn.classList.toggle("active", btn.getAttribute("data-view") === (view === "admin" ? "board" : view));
+      btn.classList.toggle("active", btn.getAttribute("data-view") === view);
     });
-    document.getElementById("bucketsLink").style.display = view === "board" ? "" : "none";
-    document.getElementById("bucketsBack").style.display = view === "admin" ? "" : "none";
     document.getElementById("viewGantt").style.display = view === "gantt" ? "" : "none";
     document.getElementById("viewBoard").style.display = view === "board" ? "" : "none";
+    document.getElementById("viewApprovals").style.display = view === "approvals" ? "" : "none";
     document.getElementById("viewWorkstreams").style.display = view === "workstreams" ? "" : "none";
     document.getElementById("viewDatacheck").style.display = view === "datacheck" ? "" : "none";
-    document.getElementById("viewAdmin").style.display = view === "admin" ? "" : "none";
-    document.getElementById("filterBar").style.display = (view === "gantt" || view === "board") ? "" : "none";
+    document.getElementById("viewRules").style.display = view === "rules" ? "" : "none";
+    document.getElementById("filterBar").style.display = (view === "gantt" || view === "board" || view === "approvals") ? "" : "none";
     document.getElementById("rangeBar").style.display = (view === "gantt") ? "" : "none";
     document.getElementById("viewTitle").textContent = VIEW_META[view].title;
     document.getElementById("viewDesc").textContent = VIEW_META[view].desc;
+    if (view === "approvals") renderApprovals();
     if (view === "workstreams") renderWorkstreams();
     if (view === "datacheck") renderDataCheck();
-    if (view === "admin") renderAdmin();
+    if (view === "rules") renderRules();
     document.getElementById("rail").classList.remove("open");
   }
 
@@ -1769,6 +2084,7 @@
   function refreshOwnerViews(){
     renderGantt();
     renderBoard();
+    renderApprovals();
     if (state.view === "datacheck") renderDataCheck();
     if (panelState.id && document.getElementById("overlay").classList.contains("open") && !panelState.editing) renderDetailPanel();
   }
@@ -1796,7 +2112,7 @@
       profile.me = e.target.value;
       saveProfile();
       renderProfile();
-      if (onlyMine) { renderGantt(); renderBoard(); }
+      if (onlyMine) { renderGantt(); renderBoard(); renderApprovals(); }
     };
     Array.prototype.forEach.call(profilePop.querySelectorAll(".pp-icon"), function(btn){
       btn.onclick = function(){
@@ -1843,6 +2159,7 @@
     onlyMine = e.target.checked;
     renderGantt();
     renderBoard();
+    renderApprovals();
   };
   renderProfile();
 
@@ -1870,8 +2187,9 @@
   /* ---------------- View as (role) ---------------- */
   // Demo-only switch. In the real build the role comes from SharePoint list
   // permissions; here it just changes what the UI offers.
-  var ROLE_LABELS = { pm: "PM", stakeholder: "stakeholder", admin: "Admin" };
+  var ROLE_LABELS = { pm: "PM", pmo: "PMO", stakeholder: "stakeholder", admin: "Admin" };
   function isPm(){ return state.role !== "stakeholder"; }
+  function isPmo(){ return state.role === "pmo"; }
   function isAdmin(){ return state.role === "admin"; }
 
   function applyRole(){
@@ -1882,13 +2200,23 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
     document.getElementById("roleHint").textContent = isAdmin()
-      ? "Everything a PM can do, plus deleting initiatives and comments and removing work streams."
+      ? "Everything a PM can do, plus deleting initiatives and comments, removing work streams and unlocking approvals."
+      : isPmo() ? "Everything a PM can do, plus approving initiatives."
       : isPm() ? "Full edit rights on every initiative." : "View and comment only — no editing.";
   }
   function setRole(role){
     state.role = role;
     saveState();
     applyRole();
+    // "Only mine" isn't offered to stakeholders, so don't leave it silently applied.
+    if (!isPm() && onlyMine) {
+      onlyMine = false;
+      document.getElementById("onlyMine").checked = false;
+      renderGantt();
+      renderBoard();
+      renderApprovals();
+      updateFiltersToggle();
+    }
     if (!isPm() && document.getElementById("modalOverlay").classList.contains("open") && document.getElementById("f_name")) closeModal();
     if (panelState.id && document.getElementById("overlay").classList.contains("open")) {
       panelState.editing = false;
@@ -1897,6 +2225,7 @@
     // Work streams and Data check are for PMs and Admins; a stakeholder on one of them goes back to the Flight Plan.
     if (!isPm() && (state.view === "workstreams" || state.view === "datacheck")) setView("gantt");
     if (state.view === "workstreams") renderWorkstreams();
+    renderApprovals();
     showToast("Viewing as " + ROLE_LABELS[role]);
   }
   Array.prototype.forEach.call(document.querySelectorAll("#roleSeg button"), function(b){
@@ -1917,8 +2246,6 @@
   filterBarEl.addEventListener("change", updateFiltersToggle);
   document.getElementById("clearFilters").addEventListener("click", updateFiltersToggle);
 
-  document.getElementById("bucketsLink").onclick = function(){ setView("admin"); };
-  document.getElementById("bucketsBack").onclick = function(){ setView("board"); };
   document.getElementById("collapseAll").onclick = function(){ setAllCollapsed(true); };
   document.getElementById("expandAll").onclick = function(){ setAllCollapsed(false); };
 
@@ -1935,9 +2262,10 @@
     updateDataCheckCount();
     renderGantt();
     renderBoard();
+    renderApprovals();
     if (state.view === "workstreams") renderWorkstreams();
     if (state.view === "datacheck") renderDataCheck();
-    if (state.view === "admin") renderAdmin();
+    if (state.view === "rules") renderRules();
   }
 
   loadState();

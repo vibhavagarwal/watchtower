@@ -9,7 +9,9 @@ The vocabulary (initiative, work stream, PM owner, buckets, statuses) is defined
 ## What it does
 
 - **Flight Plan**: initiatives on a quarterly timeline, grouped by work stream, with a today line, collapsible work streams and a configurable date range. Initiatives outside the range keep a row with an edge arrow; Complete ones drop off.
-- **Now / Next / Later board**: five columns (Last quarter, Now, Next, Later, Backlog), always computed from each initiative's status and end date, never set by hand.
+- **Approvals board**: initiatives by approval month in five columns (Earlier, this month, next month, the month after, Later), with Approved above Tentative. The current month is the widest column and Later has its own search by name or month. Only a PMO can approve, from the initiative panel (confirming month, start and end date), which locks the status and month; only an Admin can unlock.
+- **Now / Next / Later board**: five columns (Last quarter, Now, Next, Later, Backlog), always computed from each initiative's status, approval and end date, never set by hand. Backlog holds Deferred and unapproved Discovery / Not Started initiatives, which stay off the Flight Plan.
+- **How it works**: a diagram-led page for everyone covering buckets, statuses, approval and permissions.
 - **Data check**: every initiative and work stream whose data doesn't add up, such as overdue work, missing or contradictory dates, blank brands, dependency timing clashes, dependencies on cancelled or deferred work, and missing work stream leads.
 - **Work streams**: each has a PM Lead, Eng Lead and PMO Lead for reference. Admins can merge a duplicate into another work stream.
 - **Search and filters** across the Flight Plan and board, carried into exports.
@@ -17,7 +19,7 @@ The vocabulary (initiative, work stream, PM owner, buckets, statuses) is defined
 - **Initiative detail**: description (up to 50 words), budget, dependencies, Jira reference and a shared comment thread.
 - **Profile icon and Only mine**: pick a drawn animal icon that shows beside your name as PM owner, and narrow everything to the initiatives you own.
 - **Themes**: a dropdown in the top bar switches between Original, Pastel, Sticker sheet, Night shift and Brick set. Only the look changes, and exports always use Original.
-- **"Viewing as" switch** (PM / Stakeholder / Admin) to demo the three permission tiers. In a real deployment the role would come from the platform's permissions, not a switch.
+- **"Viewing as" switch** (PM / PMO / Stakeholder / Admin) to demo the four permission tiers. In a real deployment the role would come from the platform's permissions, not a switch.
 
 ## Running it
 
