@@ -1,0 +1,22 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "whichFolder": "subdir",
+    "solutionName": "watch-tower",
+    "useGulp": false,
+    "componentType": "webpart",
+    "template": "none",
+    "componentName": "WatchTower",
+    "componentDescription": "Roadmap",
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "24.18.0",
+    "sdksVersions": {},
+    "version": "1.24.2",
+    "libraryName": "watch-tower",
+    "libraryId": "683e1cd0-e224-41c7-9fa7-22c5c16b9222",
+    "environment": "spo",
+    "packageManager": "npm",
+    "solutionShortDescription": "watch-tower description",
+    "skipFeatureDeployment": true
+  }
+}

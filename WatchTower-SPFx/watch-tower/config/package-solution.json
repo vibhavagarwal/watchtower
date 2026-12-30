@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "watch-tower-client-side-solution",
+    "id": "683e1cd0-e224-41c7-9fa7-22c5c16b9222",
+    "version": "1.1.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.24.2"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "watch-tower description"
+      },
+      "longDescription": {
+        "default": "watch-tower description"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "watch-tower Feature",
+        "description": "The feature that activates elements of the watch-tower solution.",
+        "id": "56074fc4-3d40-4f4c-a40d-1fa794180205",
+        "version": "1.1.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/watch-tower.sppkg"
+  }
+}
+
